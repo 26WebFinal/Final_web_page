@@ -6,14 +6,12 @@ import { mockLogin, mockReset } from "../mock";
 function LoginPage() {
   const googleBtn = useRef(null);
 
-  // 백엔드 연동 모드일 때만 학생 카드에 진짜 구글 로그인 버튼을 그린다.
   useEffect(() => {
     if (USE_MOCK || !window.google) {
       return;
     }
     window.google.accounts.id.initialize({
       client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-      // 구글 로그인 성공 → 받은 토큰(credential)을 백엔드로 보내 검증 → 학생 id를 저장
       callback: (res) => {
         axios
           .post(API_URL + "/api/user/google", { credential: res.credential })
@@ -21,7 +19,7 @@ function LoginPage() {
             mockLogin("STUDENT", r.data.id);
             window.location.href = "/";
           })
-          .catch((e) => alert(e.response?.data?.msg || "구글 로그인에 실패했습니다."));
+          .catch((e) => alert(e.response?.data?.message || "구글 로그인에 실패했습니다."));
       },
     });
     window.google.accounts.id.renderButton(googleBtn.current, { theme: "outline", size: "large" });

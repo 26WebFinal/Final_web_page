@@ -18,8 +18,6 @@ export function formatTimes(times) {
 }
 
 export function getErrorMessage(error) {
-  if (error.response && error.response.data && error.response.data.msg) {
-    return error.response.data.msg;
-  }
-  return "요청을 처리하지 못했습니다.";
+  const data = (error.response && error.response.data) || {};
+  return data.msg || data.message || "요청을 처리하지 못했습니다.";
 }
