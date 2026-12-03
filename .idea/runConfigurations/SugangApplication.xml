@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SugangApplication" type="Application" factoryName="Application">
+    <envs>
+      <env name="PORT" value="8081" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="edu.handong.sugang.SugangApplication" />
+    <module name="sugang-backend.main" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
