@@ -29,16 +29,7 @@ VITE_API_URL=http://localhost:8080
 2. IntelliJ에서 `backend` 폴더를 Gradle 프로젝트로 열고 `SugangApplication`을 실행합니다. 또는 `cd backend && ./gradlew bootRun`
 3. Swagger UI: http://localhost:8080/swagger-ui.html (포트는 `PORT` 환경변수로 바꿀 수 있습니다)
 
-처음 실행하면 테이블이 비어 있을 때 시연용 seed 데이터(교수 5명, 학생 2명, 과목 6개, 분반 7개)가 들어갑니다. 사용자는 `X-User-Role`(STUDENT/PROFESSOR), `X-User-Id` 헤더로 구분합니다.
-
-### 구글 로그인 (학생만)
-
-학생은 구글 로그인, 교수는 데모 로그인입니다. Google Cloud Console에서 OAuth 클라이언트 ID(웹 애플리케이션)를 만들고 "승인된 JavaScript 원본"에 `http://localhost:5173`과 배포 주소를 넣은 뒤, 같은 ID를 두 곳에 적습니다.
-
-- 프론트 `.env.local`: `VITE_GOOGLE_CLIENT_ID=<클라이언트 ID>`
-- 백엔드 `application-secret.properties`: `GOOGLE_CLIENT_ID=<클라이언트 ID>`
-
-흐름: 구글 버튼 클릭 → 구글이 ID 토큰 발급 → 프론트가 `POST /api/user/google`로 토큰 전달 → 백엔드가 구글에 토큰을 검증하고 이메일로 학생을 찾아(처음이면 자동 가입) 반환 → 프론트가 학생 id를 저장해 이후 요청의 `X-User-Id`로 보냄.
+처음 실행하면 테이블이 비어 있을 때 시연용 seed 데이터(교수 5명, 학생 2명, 과목 6개, 분반 7개)가 들어갑니다. 로그인은 14주차에 붙일 예정이라 지금은 `X-User-Role`(STUDENT/PROFESSOR), `X-User-Id` 헤더로 사용자를 구분합니다.
 
 ## URL
 
