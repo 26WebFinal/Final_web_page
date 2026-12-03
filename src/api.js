@@ -19,7 +19,7 @@ if (USE_MOCK) {
       return Promise.reject({ response: { status: 401, data: { code: "UNAUTHORIZED", msg: "로그인이 필요합니다." } } });
     }
     config.headers["X-User-Role"] = role;
-    config.headers["X-User-Id"] = "1";
+    config.headers["X-User-Id"] = localStorage.getItem("mockUserId") || "1";
     return config;
   });
 }

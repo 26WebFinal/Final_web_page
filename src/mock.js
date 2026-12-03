@@ -47,8 +47,9 @@ function saveDb(db) {
   localStorage.setItem(DB_KEY, JSON.stringify(db));
 }
 
-export function mockLogin(role) {
+export function mockLogin(role, id = 1) {
   localStorage.setItem(ROLE_KEY, role);
+  localStorage.setItem("mockUserId", id);
 }
 
 export function mockLogout() {

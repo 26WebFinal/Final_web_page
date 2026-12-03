@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @Tag(name = "사용자")
 @RestController
 @RequestMapping("/api/user")
@@ -22,5 +24,11 @@ public class UserController {
     public UserDto me(@RequestHeader(value = "X-User-Role", defaultValue = "STUDENT") String role,
                       @RequestHeader(value = "X-User-Id", defaultValue = "1") Long id) {
         return userService.me(role, id);
+    }
+
+    @Operation(summary = "구글 로그인 (학생)")
+    @PostMapping("/google")
+    public UserDto google(@RequestBody Map<String, String> body) {
+        return userService.googleLogin(body.get("credential"));
     }
 }
