@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.ZoneId;
+import java.util.Arrays;
 
 public class SugangDomain {
 
@@ -14,6 +16,21 @@ public class SugangDomain {
 
     public enum RegisterStatus {
         APPLIED, CONFIRMED
+    }
+
+    public enum Level {
+        EASY("쉬움", 10), NORMAL("보통", 7), HARD("어려움", 5);
+
+        private final String label;
+        private final int seconds;
+
+        Level(String label, int seconds) {
+            this.label = label;
+            this.seconds = seconds;
+        }
+
+        public String getLabel() { return label; }
+        public int getSeconds() { return seconds; }
     }
 
     @Entity(name = "Student")
@@ -281,6 +298,79 @@ public class SugangDomain {
         public Student getStudent() { return student; }
         public Lecture getLecture() { return lecture; }
         public RegisterStatus getStatus() { return status; }
+        public LocalDateTime getCreatedAt() { return createdAt; }
+    }
+
+    @Entity(name = "PracticeRecord")
+    @Table(name = "practice_record")
+    public static class PracticeRecord {
+
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        private Long id;
+
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "student_id", nullable = false)
+        private Student student;
+
+        @Enumerated(EnumType.STRING)
+        @Column(nullable = false, length = 10)
+        private Level level;
+
+        @Column(nullable = false)
+        private String priorityIds;
+
+        @Column(nullable = false)
+        private long startMs;
+
+        @Column(nullable = false)
+        private long delayMs;
+
+        @Column(nullable = false)
+        private boolean finished;
+
+        private int successCount;
+
+        private boolean success;
+
+        private long elapsedMs;
+
+        @Column(nullable = false)
+        private LocalDateTime createdAt;
+
+        protected PracticeRecord() {
+        }
+
+        public PracticeRecord(Student student, Level level, String priorityIds, long startMs, long delayMs) {
+            this.student = student;
+            this.level = level;
+            this.priorityIds = priorityIds;
+            this.startMs = startMs;
+            this.delayMs = delayMs;
+            this.finished = false;
+            this.createdAt = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+        }
+
+        public void finish(int successCount, long elapsedMs) {
+            this.finished = true;
+            this.successCount = successCount;
+            this.success = successCount >= 8;
+            this.elapsedMs = elapsedMs;
+        }
+
+        public List<Long> getPriorityList() {
+            return Arrays.stream(priorityIds.split(",")).map(Long::valueOf).toList();
+        }
+
+        public Long getId() { return id; }
+        public Student getStudent() { return student; }
+        public Level getLevel() { return level; }
+        public long getStartMs() { return startMs; }
+        public long getDelayMs() { return delayMs; }
+        public boolean isFinished() { return finished; }
+        public int getSuccessCount() { return successCount; }
+        public boolean isSuccess() { return success; }
+        public long getElapsedMs() { return elapsedMs; }
         public LocalDateTime getCreatedAt() { return createdAt; }
     }
 }

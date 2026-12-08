@@ -40,4 +40,12 @@ public interface SugangRepository {
 
         boolean existsByLecture(Lecture lecture);
     }
+
+    interface PracticeRecordRepository extends JpaRepository<PracticeRecord, Long> {
+        Optional<PracticeRecord> findFirstByStudentAndFinishedFalseOrderByIdDesc(Student student);
+
+        Optional<PracticeRecord> findFirstByStudentAndFinishedTrueOrderByIdDesc(Student student);
+
+        List<PracticeRecord> findByStudentAndLevelAndFinishedTrue(Student student, Level level);
+    }
 }

@@ -53,4 +53,19 @@ public class ResponseDto {
             return new SubjectDto(s.getId(), s.getName(), s.getCredit());
         }
     }
+
+    public record EnterDto(boolean ok, String serverTime, String message, double delaySec,
+                           String levelLabel, int limitSec, List<LectureDto> priorities) {
+    }
+
+    public record RecordDto(String level, int count, boolean success, double elapsedSec, double delaySec,
+                            LocalDateTime createdAt) {
+        public static RecordDto from(PracticeRecord p) {
+            return new RecordDto(p.getLevel().getLabel(), p.getSuccessCount(), p.isSuccess(),
+                    p.getElapsedMs() / 1000.0, p.getDelayMs() / 1000.0, p.getCreatedAt());
+        }
+    }
+
+    public record RecordsDto(RecordDto recent, RecordDto easy, RecordDto normal, RecordDto hard) {
+    }
 }

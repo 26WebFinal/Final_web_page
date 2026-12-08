@@ -72,12 +72,6 @@ public class SugangController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "수강신청 확정")
-    @PostMapping("/register/confirm")
-    public MyRegisterDto confirm(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long studentId) {
-        return service.confirm(studentId);
-    }
-
     @Operation(summary = "내 시간표", description = "학생이면 신청한 분반, 교수면 개설한 분반")
     @GetMapping("/timetable")
     public List<TimetableDto> timetable(@RequestHeader(value = "X-User-Role", defaultValue = "STUDENT") String role,
@@ -124,5 +118,30 @@ public class SugangController {
     public List<StudentDto> students(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long profId,
                                      @PathVariable Long id) {
         return service.students(profId, id);
+    }
+
+    @Operation(summary = "서버 시간")
+    @GetMapping("/server-time")
+    public Map<String, Long> serverTime() {
+        return Map.of("now", System.currentTimeMillis());
+    }
+
+    @Operation(summary = "수강신청 입장 판정 (연습 시작)")
+    @PostMapping("/practice/enter")
+    public EnterDto enter(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long studentId,
+                          @Valid @RequestBody EnterReq req) {
+        return service.enter(studentId, req.level());
+    }
+
+    @Operation(summary = "연습 종료 (기록 저장)")
+    @PostMapping("/practice/finish")
+    public RecordDto finish(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long studentId) {
+        return service.finishPractice(studentId);
+    }
+
+    @Operation(summary = "연습 기록 조회")
+    @GetMapping("/practice/records")
+    public RecordsDto records(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long studentId) {
+        return service.records(studentId);
     }
 }
