@@ -10,31 +10,20 @@ function Header({ user }) {
   };
 
   return (
-    <header className="header">
-      <div className="header-inner">
-        <span className="logo">모의 수강신청</span>
-        <nav className="nav">
-          {isStudent && (
-            <>
-              <NavLink to="/student" end>
-                수강신청
-              </NavLink>
-              <NavLink to="/student/cart">내 장바구니</NavLink>
-              <NavLink to="/student/timetable">내 시간표</NavLink>
-            </>
-          )}
-          {!isStudent && <NavLink to="/prof">수강등록</NavLink>}
-        </nav>
-        <div className="user-box">
+      <header className="header">
+        <div className={isStudent ? "header-inner header-mobile" : "header-inner"}>
+          <span className="logo">모수</span>
+          <nav className="nav">{!isStudent && <NavLink to="/prof">수강등록</NavLink>}</nav>
+          <div className="user-box">
           <span>
             {user.name} ({isStudent ? "학생" : "교수"})
           </span>
-          <button className="btn btn-light" onClick={handleLogout}>
-            로그아웃
-          </button>
+            <button className="btn btn-light" onClick={handleLogout}>
+              로그아웃
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
   );
 }
 
