@@ -17,30 +17,38 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 
 @Service
 @Transactional(readOnly = true)
 public class SugangService {
 
     private static final int MAX_CREDIT = 18;
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
     private final StudentRepository studentRepository;
     private final ProfessorRepository professorRepository;
     private final SubjectRepository subjectRepository;
     private final LectureRepository lectureRepository;
     private final RegistrationRepository registrationRepository;
+    private final PracticeRecordRepository practiceRecordRepository;
 
     @Value("${google.client-id}")
     private String googleClientId;
 
     public SugangService(StudentRepository studentRepository, ProfessorRepository professorRepository,
                          SubjectRepository subjectRepository, LectureRepository lectureRepository,
-                         RegistrationRepository registrationRepository) {
+                         RegistrationRepository registrationRepository, PracticeRecordRepository practiceRecordRepository) {
         this.studentRepository = studentRepository;
         this.professorRepository = professorRepository;
         this.subjectRepository = subjectRepository;
         this.lectureRepository = lectureRepository;
         this.registrationRepository = registrationRepository;
+        this.practiceRecordRepository = practiceRecordRepository;
     }
 
     public UserDto me(String role, Long id) {
@@ -109,10 +117,30 @@ public class SugangService {
     public RegisterDto register(Long studentId, Long lectureId) {
         Student student = getStudent(studentId);
         Lecture lecture = findLecture(lectureId);
+        PracticeRecord practice = practiceRecordRepository.findFirstByStudentAndFinishedFalseOrderByIdDesc(student)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "진행 중인 연습이 없습니다. 홈에서 다시 입장하세요."));
 
-        if (registrationRepository.existsByStudentAndStatus(student, RegisterStatus.CONFIRMED)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "이미 수강신청을 확정했습니다.");
+        long now = System.currentTimeMillis();
+        if (now < practice.getStartMs()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아직 신청 시간이 아닙니다.");
         }
+        if (now > practice.getStartMs() + practice.getLevel().getSeconds() * 1000L) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "제한 시간이 끝났습니다.");
+        }
+
+        List<Registration> mine = registrationRepository.findByStudent(student);
+        List<Long> priorities = practice.getPriorityList();
+        for (int i = 0; i < priorities.size(); i++) {
+            Long id = priorities.get(i);
+            boolean done = mine.stream().anyMatch(r -> r.getLecture().getId().equals(id));
+            if (!done) {
+                if (!id.equals(lecture.getId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, (i + 1) + "순위 과목을 먼저 신청하세요.");
+                }
+                break;
+            }
+        }
+
         if (registrationRepository.existsByStudentAndLecture(student, lecture)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 신청한 분반입니다.");
         }
@@ -122,8 +150,6 @@ public class SugangService {
         if (lecture.isFull()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "정원이 가득 찼습니다.");
         }
-
-        List<Registration> mine = registrationRepository.findByStudent(student);
         int total = mine.stream().mapToInt(r -> r.getLecture().getSubject().getCredit()).sum();
         if (total + lecture.getSubject().getCredit() > MAX_CREDIT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "최대 " + MAX_CREDIT + "학점까지 신청할 수 있습니다.");
@@ -137,6 +163,9 @@ public class SugangService {
 
         Registration saved = registrationRepository.save(new Registration(student, lecture));
         lecture.increaseCount();
+        if (mine.size() + 1 >= 8) {
+            practice.finish(mine.size() + 1, now - practice.getStartMs());
+        }
         return RegisterDto.from(saved);
     }
 
@@ -156,24 +185,9 @@ public class SugangService {
         if (!r.getStudent().getId().equals(student.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 신청만 취소할 수 있습니다.");
         }
-        if (r.getStatus() == RegisterStatus.CONFIRMED) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "확정 후에는 취소할 수 없습니다.");
-        }
+
         r.getLecture().decreaseCount();
         registrationRepository.delete(r);
-    }
-
-    @Transactional
-    public MyRegisterDto confirm(Long studentId) {
-        List<Registration> mine = registrationRepository.findByStudent(getStudent(studentId));
-        if (mine.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "신청한 분반이 없습니다.");
-        }
-        if (mine.stream().anyMatch(r -> r.getStatus() == RegisterStatus.CONFIRMED)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 확정했습니다.");
-        }
-        mine.forEach(Registration::confirm);
-        return myList(studentId);
     }
 
     public List<TimetableDto> timetable(String role, Long id) {
@@ -298,5 +312,108 @@ public class SugangService {
             return false;
         }
         return a.stream().allMatch(x -> b.stream().anyMatch(x::sameSlot));
+    }
+
+    @Transactional
+    public EnterDto enter(Long studentId, Level level) {
+        Student student = getStudent(studentId);
+        long now = System.currentTimeMillis();
+        String time = Instant.ofEpochMilli(now).atZone(SEOUL).format(TIME_FORMAT);
+        long msInMinute = now % 60000;
+        double sec = msInMinute / 1000.0;
+
+        if (msInMinute >= 10000) {
+            String message;
+            if (msInMinute >= 50000) {
+                message = String.format("%.3f초 빨리 눌렀습니다.", 60 - sec);
+            } else {
+                message = String.format("%.3f초 늦게 눌렀습니다.", sec - 10);
+            }
+            return new EnterDto(false, time, message, sec, level.getLabel(), level.getSeconds(), List.of());
+        }
+
+        closePractice(student, now);
+        List<Registration> mine = registrationRepository.findByStudent(student);
+        for (Registration r : mine) {
+            r.getLecture().decreaseCount();
+        }
+        registrationRepository.deleteAll(mine);
+
+        List<Lecture> all = new ArrayList<>(lectureRepository.findAll());
+        Collections.shuffle(all);
+        List<Lecture> top = all.subList(0, Math.min(3, all.size()));
+        String ids = String.join(",", top.stream().map(l -> String.valueOf(l.getId())).toList());
+
+        practiceRecordRepository.save(new PracticeRecord(student, level, ids, now + 3000, msInMinute));
+        return new EnterDto(true, time, "입장 성공", sec, level.getLabel(), level.getSeconds(),
+                top.stream().map(LectureDto::from).toList());
+    }
+
+    @Transactional
+    public RecordDto finishPractice(Long studentId) {
+        Student student = getStudent(studentId);
+        closePractice(student, System.currentTimeMillis());
+        return practiceRecordRepository.findFirstByStudentAndFinishedTrueOrderByIdDesc(student)
+                .map(RecordDto::from).orElse(null);
+    }
+
+    public RecordsDto records(Long studentId) {
+        Student student = getStudent(studentId);
+        RecordDto recent = practiceRecordRepository.findFirstByStudentAndFinishedTrueOrderByIdDesc(student)
+                .map(RecordDto::from).orElse(null);
+        return new RecordsDto(recent, best(student, Level.EASY), best(student, Level.NORMAL), best(student, Level.HARD));
+    }
+
+    private RecordDto best(Student student, Level level) {
+        PracticeRecord best = null;
+        for (PracticeRecord p : practiceRecordRepository.findByStudentAndLevelAndFinishedTrue(student, level)) {
+            if (best == null || p.getSuccessCount() > best.getSuccessCount()
+                    || (p.getSuccessCount() == best.getSuccessCount() && p.getElapsedMs() < best.getElapsedMs())) {
+                best = p;
+            }
+        }
+        return best == null ? null : RecordDto.from(best);
+    }
+
+    private void closePractice(Student student, long now) {
+        PracticeRecord open = practiceRecordRepository.findFirstByStudentAndFinishedFalseOrderByIdDesc(student).orElse(null);
+        if (open == null) {
+            return;
+        }
+        int count = registrationRepository.findByStudent(student).size();
+        long limitMs = open.getLevel().getSeconds() * 1000L;
+        long elapsed = Math.max(0, Math.min(now - open.getStartMs(), limitMs));
+        open.finish(count, elapsed);
+    }
+
+    @Transactional
+    public void seed() {
+        if (lectureRepository.count() > 0) {
+            return;
+        }
+        Professor kim = professorRepository.save(new Professor("김교수", "kim@handong.ac.kr", "컴퓨터공학"));
+        Professor park = professorRepository.save(new Professor("박교수", "park@handong.ac.kr", "컴퓨터공학"));
+        Professor lee = professorRepository.save(new Professor("이교수", "lee@handong.ac.kr", "컴퓨터공학"));
+        Professor choi = professorRepository.save(new Professor("최교수", "choi@handong.ac.kr", "수학"));
+        Professor jung = professorRepository.save(new Professor("정교수", "jung@handong.ac.kr", "교양"));
+        Professor han = professorRepository.save(new Professor("한교수", "han@handong.ac.kr", "교양"));
+        addLecture("자료구조", 3, kim, Day.MON, 1, Day.WED, 1);
+        addLecture("웹서비스개발", 3, park, Day.TUE, 2, Day.THU, 2);
+        addLecture("데이터베이스", 2, lee, Day.MON, 3, null, 0);
+        addLecture("컴퓨터구조", 2, kim, Day.TUE, 4, null, 0);
+        addLecture("선형대수", 2, choi, Day.WED, 3, null, 0);
+        addLecture("영어회화", 2, jung, Day.THU, 4, null, 0);
+        addLecture("대학글쓰기", 2, han, Day.FRI, 1, null, 0);
+        addLecture("확률과통계", 2, choi, Day.FRI, 3, null, 0);
+    }
+
+    private void addLecture(String name, int credit, Professor prof, Day d1, int p1, Day d2, int p2) {
+        Subject subject = subjectRepository.save(new Subject(name, credit, prof.getMajor()));
+        Lecture lecture = new Lecture(subject, prof, 1, 100);
+        lecture.addTime(d1, p1);
+        if (d2 != null) {
+            lecture.addTime(d2, p2);
+        }
+        lectureRepository.save(lecture);
     }
 }
