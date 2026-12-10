@@ -49,9 +49,6 @@ function ProfessorPage({ user }) {
               <div className="item-detail">
                 <span>시간 {formatTimes(lec.times)}</span>
                 <span>{lec.credit}학점</span>
-                <span>
-                  인원 {lec.nowCount}/{lec.maxCount}
-                </span>
               </div>
             </div>
           </div>
