@@ -333,11 +333,7 @@ public class SugangService {
         }
 
         closePractice(student, now);
-        List<Registration> mine = registrationRepository.findByStudent(student);
-        for (Registration r : mine) {
-            r.getLecture().decreaseCount();
-        }
-        registrationRepository.deleteAll(mine);
+        clearRegistrations(student);
 
         List<Lecture> all = new ArrayList<>(lectureRepository.findAll());
         Collections.shuffle(all);
@@ -353,6 +349,7 @@ public class SugangService {
     public RecordDto finishPractice(Long studentId) {
         Student student = getStudent(studentId);
         closePractice(student, System.currentTimeMillis());
+        clearRegistrations(student);
         return practiceRecordRepository.findFirstByStudentAndFinishedTrueOrderByIdDesc(student)
                 .map(RecordDto::from).orElse(null);
     }
@@ -384,6 +381,14 @@ public class SugangService {
         long limitMs = open.getLevel().getSeconds() * 1000L;
         long elapsed = Math.max(0, Math.min(now - open.getStartMs(), limitMs));
         open.finish(count, elapsed);
+    }
+
+    private void clearRegistrations(Student student) {
+        List<Registration> mine = registrationRepository.findByStudent(student);
+        for (Registration r : mine) {
+            r.getLecture().decreaseCount();
+        }
+        registrationRepository.deleteAll(mine);
     }
 
     @Transactional
