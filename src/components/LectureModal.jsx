@@ -2,12 +2,17 @@ import { useState } from "react";
 import api from "../api";
 import { DAYS, DAY_NAMES, PERIODS, getErrorMessage } from "../utils";
 
-function LectureModal({ user, onClose, onCreated }) {
+function LectureModal({ myLectures, onClose, onCreated }) {
   const [subjectName, setSubjectName] = useState("");
+  const [profName, setProfName] = useState("");
   const [credit, setCredit] = useState(3);
-  const [classNum, setClassNum] = useState("");
+  const [classNum, setClassNum] = useState(1);
   const [maxCount, setMaxCount] = useState("");
   const [times, setTimes] = useState([{ day: "MON", period: 1 }]);
+
+  const key = subjectName.replace(/\s/g, "");
+  const hasClass1 = myLectures.some((l) => l.classNum === 1 && l.subjectName.replace(/\s/g, "") === key);
+  const selectedClass = hasClass1 ? classNum : 1;
 
   const changeTime = (index, field, value) => {
     const newTimes = times.map((t, i) => (i === index ? { ...t, [field]: value } : t));
@@ -24,8 +29,8 @@ function LectureModal({ user, onClose, onCreated }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!subjectName.trim() || !classNum || !maxCount) {
-      alert("과목명, 분반, 정원을 모두 입력하세요.");
+    if (!subjectName.trim() || !profName.trim() || !maxCount) {
+      alert("과목명, 교수명, 정원을 모두 입력하세요.");
       return;
     }
     if (times.length === 0) {
@@ -35,8 +40,9 @@ function LectureModal({ user, onClose, onCreated }) {
 
     const body = {
       subjectName: subjectName.trim(),
+      profName: profName.trim(),
       credit: Number(credit),
-      classNum: Number(classNum),
+      classNum: selectedClass,
       maxCount: Number(maxCount),
       times: times,
     };
@@ -70,14 +76,19 @@ function LectureModal({ user, onClose, onCreated }) {
           </div>
           <div>
             <label>교수명</label>
-            <input value={user.name} readOnly />
+            <input placeholder="예: 김교수" value={profName} onChange={(e) => setProfName(e.target.value)} />
           </div>
         </div>
 
         <div className="row">
           <div>
             <label>분반</label>
-            <input type="number" min="1" value={classNum} onChange={(e) => setClassNum(e.target.value)} />
+            <select value={selectedClass} onChange={(e) => setClassNum(Number(e.target.value))}>
+              <option value={1}>1분반</option>
+              <option value={2} disabled={!hasClass1}>
+                2분반{hasClass1 ? "" : " (1분반 먼저)"}
+              </option>
+            </select>
           </div>
           <div>
             <label>정원</label>

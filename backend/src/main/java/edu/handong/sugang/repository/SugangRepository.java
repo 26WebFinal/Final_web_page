@@ -2,6 +2,9 @@ package edu.handong.sugang.repository;
 
 import edu.handong.sugang.domain.SugangDomain.*;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -13,18 +16,28 @@ public interface SugangRepository {
     }
 
     interface ProfessorRepository extends JpaRepository<Professor, Long> {
+        Optional<Professor> findFirstByName(String name);
     }
 
     interface SubjectRepository extends JpaRepository<Subject, Long> {
-        Optional<Subject> findByName(String name);
+        @Query("select s from Subject s where replace(s.name, ' ', '') = :key order by s.id")
+        List<Subject> findByNameIgnoringSpaces(@Param("key") String key);
     }
 
     interface LectureRepository extends JpaRepository<Lecture, Long> {
-        List<Lecture> findBySubject_NameContainingOrProfessor_NameContaining(String subjectName, String professorName);
+        List<Lecture> findByCreator(Student creator);
 
-        List<Lecture> findByProfessor(Professor professor);
+        List<Lecture> findBySubject(Subject subject);
 
-        boolean existsBySubjectAndClassNum(Subject subject, int classNum);
+        boolean existsByProfessor(Professor professor);
+
+        @Modifying
+        @Query("update Lecture l set l.nowCount = l.nowCount + 1 where l.id = :id and l.nowCount < l.maxCount")
+        int increaseIfNotFull(@Param("id") Long id);
+
+        @Modifying
+        @Query("update Lecture l set l.nowCount = l.nowCount - 1 where l.id = :id and l.nowCount > 0")
+        int decrease(@Param("id") Long id);
     }
 
     interface RegistrationRepository extends JpaRepository<Registration, Long> {
@@ -32,13 +45,11 @@ public interface SugangRepository {
 
         List<Registration> findByLecture(Lecture lecture);
 
-        boolean existsByStudentAndStatus(Student student, RegisterStatus status);
-
         boolean existsByStudentAndLecture(Student student, Lecture lecture);
 
-        boolean existsByStudentAndLecture_Subject(Student student, Subject subject);
+        Optional<Registration> findByStudentAndLecture(Student student, Lecture lecture);
 
-        boolean existsByLecture(Lecture lecture);
+        boolean existsByStudentAndLecture_Subject(Student student, Subject subject);
     }
 
     interface PracticeRecordRepository extends JpaRepository<PracticeRecord, Long> {

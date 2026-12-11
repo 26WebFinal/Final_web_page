@@ -13,6 +13,7 @@ function ApplyPage() {
     const [picked, setPicked] = useState([]);
     const [toast, setToast] = useState("");
     const [result, setResult] = useState(null);
+    const [confirm, setConfirm] = useState(null);
 
     useEffect(() => {
         if (!data) {
@@ -54,62 +55,85 @@ function ApplyPage() {
         setTimeout(() => setToast(""), 1200);
     };
 
-    const handleApply = (lectureId) => {
-        if (result || picked.includes(lectureId)) {
+    const handleSave = () => {
+        const lec = confirm;
+        setConfirm(null);
+        if (result || picked.includes(lec.id)) {
             return;
         }
         api
-            .post("/api/register", { lectureId: lectureId })
-            .then(() => setPicked((prev) => [...prev, lectureId]))
+            .post("/api/register", { lectureId: lec.id })
+            .then(() => setPicked((prev) => [...prev, lec.id]))
             .catch((err) => showToast(getErrorMessage(err)));
     };
 
-    const nextIndex = data.priorities.findIndex((p) => !picked.includes(p.id));
-    const hint = nextIndex >= 0 ? "다음 순서: " + (nextIndex + 1) + "순위" : "나머지 과목은 순서 상관없이 신청하세요";
+    const rankOf = (id) => data.priorities.findIndex((p) => p.id === id) + 1;
+    const next = data.priorities.find((p) => !picked.includes(p.id));
 
     return (
         <div className="apply">
             <div className="apply-top">
                 <div className="apply-row">
-          <span className="apply-left">
-            남은 시간 <b className={left <= 2 ? "danger" : ""}>{left.toFixed(2)}</b>초
-          </span>
+                    <span className={left <= 2 ? "apply-time danger" : "apply-time"}>{left.toFixed(2)}초</span>
                     <span className="apply-count">
-            신청 <b>{picked.length}</b> / 8
-          </span>
+                        <b>{picked.length}</b> / 8
+                    </span>
                 </div>
                 <div className="time-bar">
-                    <div className={left <= 2 ? "time-bar-fill danger-bg" : "time-bar-fill"} style={{ width: (left / limit) * 100 + "%" }}></div>
+                    <div className={left <= 2 ? "time-bar-fill danger" : "time-bar-fill"} style={{ width: (left / limit) * 100 + "%" }}></div>
                 </div>
-                <span className="apply-hint">
-          {data.levelLabel} · {hint}
-        </span>
+                <span className="apply-hint">{next ? "다음: " + next.subjectName + " " + next.classNum + "분반" : "나머지는 순서 상관없이 신청"}</span>
             </div>
 
             <div className="apply-list">
-                {lectures.map((lec) => (
-                    <div className={picked.includes(lec.id) ? "lecture-card done" : "lecture-card"} key={lec.id}>
-                        <div className="lecture-info">
-                            <div className="lecture-name">
-                                {lec.subjectName}
-                                <span className="badge">{lec.classNum}분반</span>
+                {lectures.map((lec) => {
+                    const rank = rankOf(lec.id);
+                    const done = picked.includes(lec.id);
+                    return (
+                        <div className={done ? "lecture-row done" : "lecture-row"} key={lec.id}>
+                            <div className="lecture-info">
+                                <span className="lecture-name">
+                                    {rank > 0 && <span className="rank">{rank}순위</span>}
+                                    {lec.subjectName} <small>{lec.classNum}분반</small>
+                                </span>
+                                <span className="lecture-detail">
+                                    {formatTimes(lec.times)} · {lec.profName} · {lec.credit}학점
+                                </span>
                             </div>
-                            <span className="lecture-detail">
-                {formatTimes(lec.times)} · {lec.profName} · {lec.credit}학점
-              </span>
+                            {done ? (
+                                <span className="applied-mark">신청됨</span>
+                            ) : (
+                                <button className="btn btn-primary" onClick={() => !result && setConfirm(lec)}>
+                                    신청
+                                </button>
+                            )}
                         </div>
-                        {picked.includes(lec.id) ? (
-                            <span className="applied-mark">신청됨</span>
-                        ) : (
-                            <button className="btn btn-primary apply-btn" onClick={() => handleApply(lec.id)}>
-                                신청
-                            </button>
-                        )}
-                    </div>
-                ))}
+                    );
+                })}
             </div>
 
             {toast && <div className="toast">{toast}</div>}
+
+            {confirm && !result && (
+                <div className="popup-overlay">
+                    <div className="popup">
+                        <h3 className="popup-title">
+                            {confirm.subjectName} {confirm.classNum}분반
+                        </h3>
+                        <span className="popup-note">
+                            {formatTimes(confirm.times)} · {confirm.profName} · {confirm.credit}학점
+                        </span>
+                        <div className="popup-actions">
+                            <button className="popup-btn light" onClick={() => setConfirm(null)}>
+                                취소
+                            </button>
+                            <button className="popup-btn" onClick={handleSave} autoFocus>
+                                저장
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {result && (
                 <div className="popup-overlay">
@@ -118,7 +142,7 @@ function ApplyPage() {
                         <p className="popup-text">
                             {result.success ? "8과목을 " + result.sec.toFixed(3) + "초 만에 신청했습니다." : "8과목 중 " + result.count + "과목을 신청했습니다."}
                         </p>
-                        <span className="popup-note">기록이 저장되었고, 잠시 후 홈으로 돌아갑니다</span>
+                        <span className="popup-note">잠시 후 홈으로 돌아갑니다</span>
                     </div>
                 </div>
             )}

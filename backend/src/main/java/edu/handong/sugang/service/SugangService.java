@@ -51,13 +51,8 @@ public class SugangService {
         this.practiceRecordRepository = practiceRecordRepository;
     }
 
-    public UserDto me(String role, Long id) {
-        if ("PROFESSOR".equals(role)) {
-            Professor p = getProfessor(id);
-            return new UserDto(p.getId(), p.getName(), p.getEmail(), "PROFESSOR", p.getMajor());
-        }
-        Student s = getStudent(id);
-        return new UserDto(s.getId(), s.getName(), s.getEmail(), "STUDENT", s.getMajor());
+    public UserDto me(Long id) {
+        return UserDto.from(getStudent(id));
     }
 
     @Transactional
@@ -78,34 +73,23 @@ public class SugangService {
         String email = (String) info.get("email");
         String name = info.get("name") != null ? (String) info.get("name") : email;
         Student s = studentRepository.findByEmail(email)
-                .orElseGet(() -> studentRepository.save(new Student((String) info.get("sub"), name, email, null)));
-        return new UserDto(s.getId(), s.getName(), s.getEmail(), "STUDENT", s.getMajor());
+                .orElseGet(() -> studentRepository.save(new Student(name, email)));
+        return UserDto.from(s);
     }
 
     private Student getStudent(Long id) {
         return studentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "등록된 학생이 아닙니다."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "등록된 사용자가 아닙니다."));
     }
 
-    private Professor getProfessor(Long id) {
-        return professorRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "교수만 사용할 수 있습니다."));
+    public List<LectureDto> practiceLectures(Long studentId) {
+        getStudent(studentId);
+        return lectureRepository.findAll().stream().map(LectureDto::from).toList();
     }
 
-    public List<LectureDto> search(String keyword, String major, Day day) {
-        String k = keyword == null ? "" : keyword.trim();
-        List<Lecture> lectures = k.isEmpty()
-                ? lectureRepository.findAll()
-                : lectureRepository.findBySubject_NameContainingOrProfessor_NameContaining(k, k);
-        return lectures.stream()
-                .filter(l -> major == null || major.isBlank() || major.equals(l.getSubject().getMajor()))
-                .filter(l -> day == null || l.getTimes().stream().anyMatch(t -> t.getDay() == day))
-                .map(LectureDto::from)
-                .toList();
-    }
-
-    public LectureDto getLecture(Long id) {
-        return LectureDto.from(findLecture(id));
+    public List<LectureDto> myTimetable(Long studentId) {
+        return registrationRepository.findByStudent(getStudent(studentId)).stream()
+                .map(r -> LectureDto.from(r.getLecture())).toList();
     }
 
     private Lecture findLecture(Long id) {
@@ -114,7 +98,7 @@ public class SugangService {
     }
 
     @Transactional
-    public RegisterDto register(Long studentId, Long lectureId) {
+    public void register(Long studentId, Long lectureId) {
         Student student = getStudent(studentId);
         Lecture lecture = findLecture(lectureId);
         PracticeRecord practice = practiceRecordRepository.findFirstByStudentAndFinishedFalseOrderByIdDesc(student)
@@ -129,7 +113,7 @@ public class SugangService {
         }
 
         List<Registration> mine = registrationRepository.findByStudent(student);
-        List<Long> priorities = practice.getPriorityList();
+        List<Long> priorities = practice.getPriorityList().stream().filter(lectureRepository::existsById).toList();
         for (int i = 0; i < priorities.size(); i++) {
             Long id = priorities.get(i);
             boolean done = mine.stream().anyMatch(r -> r.getLecture().getId().equals(id));
@@ -147,9 +131,6 @@ public class SugangService {
         if (registrationRepository.existsByStudentAndLecture_Subject(student, lecture.getSubject())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 같은 과목을 신청했습니다.");
         }
-        if (lecture.isFull()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "정원이 가득 찼습니다.");
-        }
         int total = mine.stream().mapToInt(r -> r.getLecture().getSubject().getCredit()).sum();
         if (total + lecture.getSubject().getCredit() > MAX_CREDIT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "최대 " + MAX_CREDIT + "학점까지 신청할 수 있습니다.");
@@ -161,136 +142,76 @@ public class SugangService {
             }
         }
 
-        Registration saved = registrationRepository.save(new Registration(student, lecture));
-        lecture.increaseCount();
+        if (lectureRepository.increaseIfNotFull(lecture.getId()) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "정원이 가득 찼습니다.");
+        }
+        registrationRepository.save(new Registration(student, lecture));
         if (mine.size() + 1 >= 8) {
             practice.finish(mine.size() + 1, now - practice.getStartMs());
         }
-        return RegisterDto.from(saved);
-    }
-
-    public MyRegisterDto myList(Long studentId) {
-        List<Registration> mine = registrationRepository.findByStudent(getStudent(studentId));
-        List<RegisterDto> list = mine.stream().map(RegisterDto::from).toList();
-        int total = mine.stream().mapToInt(r -> r.getLecture().getSubject().getCredit()).sum();
-        boolean confirmed = mine.stream().anyMatch(r -> r.getStatus() == RegisterStatus.CONFIRMED);
-        return new MyRegisterDto(list, total, confirmed);
     }
 
     @Transactional
-    public void cancel(Long studentId, Long registerId) {
-        Student student = getStudent(studentId);
-        Registration r = registrationRepository.findById(registerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신청 내역이 없습니다."));
-        if (!r.getStudent().getId().equals(student.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 신청만 취소할 수 있습니다.");
-        }
-
-        r.getLecture().decreaseCount();
-        registrationRepository.delete(r);
+    public void withdraw(Long studentId, Long lectureId) {
+        Registration reg = registrationRepository.findByStudentAndLecture(getStudent(studentId), findLecture(lectureId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신청하지 않은 분반입니다."));
+        lectureRepository.decrease(lectureId);
+        registrationRepository.delete(reg);
     }
 
-    public List<TimetableDto> timetable(String role, Long id) {
-        List<Lecture> lectures = "PROFESSOR".equals(role)
-                ? lectureRepository.findByProfessor(getProfessor(id))
-                : registrationRepository.findByStudent(getStudent(id)).stream().map(Registration::getLecture).toList();
-
-        List<TimetableDto> result = new ArrayList<>();
-        for (Lecture l : lectures) {
-            l.getTimes().forEach(t -> result.add(
-                    new TimetableDto(l.getId(), t.getDay(), t.getPeriod(), l.getSubject().getName(), l.getClassNum())));
-        }
-        return result;
-    }
-
-    public List<SubjectDto> subjects() {
-        return subjectRepository.findAll().stream().map(SubjectDto::from).toList();
-    }
-
-    public List<LectureDto> myLectures(Long profId) {
-        return lectureRepository.findByProfessor(getProfessor(profId)).stream().map(LectureDto::from).toList();
+    public List<LectureDto> myLectures(Long studentId) {
+        return lectureRepository.findByCreator(getStudent(studentId)).stream().map(LectureDto::from).toList();
     }
 
     @Transactional
-    public LectureDto create(Long profId, LectureReq req) {
-        Professor prof = getProfessor(profId);
+    public LectureDto create(Long studentId, LectureReq req) {
+        Student me = getStudent(studentId);
         checkDuplicateTimes(req.times());
 
-        Subject subject = subjectRepository.findByName(req.subjectName().trim()).orElse(null);
+        Subject subject = subjectRepository.findByNameIgnoringSpaces(req.subjectName().replace(" ", ""))
+                .stream().findFirst().orElse(null);
+        List<Lecture> existing = subject == null ? List.of() : lectureRepository.findBySubject(subject);
+        if (existing.stream().anyMatch(l -> !l.isCreatedBy(me))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 이미 개설한 과목입니다.");
+        }
         if (subject != null && subject.getCredit() != req.credit()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "같은 이름의 과목이 이미 " + subject.getCredit() + "학점으로 있습니다.");
         }
-        if (subject != null && lectureRepository.existsBySubjectAndClassNum(subject, req.classNum())) {
+        if (existing.stream().anyMatch(l -> l.getClassNum() == req.classNum())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 분반 번호입니다.");
         }
-        checkProfessorOverlap(prof, toTimes(req.times()), null);
-
+        if (req.classNum() == 2 && existing.stream().noneMatch(l -> l.getClassNum() == 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "1분반을 먼저 개설하세요.");
+        }
+        String profName = req.profName().trim();
+        Professor prof = professorRepository.findFirstByName(profName)
+                .orElseGet(() -> professorRepository.save(new Professor(profName)));
         if (subject == null) {
-            subject = subjectRepository.save(new Subject(req.subjectName().trim(), req.credit(), prof.getMajor()));
+            subject = subjectRepository.save(new Subject(req.subjectName().trim(), req.credit()));
         }
         Lecture lecture = new Lecture(subject, prof, req.classNum(), req.maxCount());
+        lecture.setCreator(me);
         req.times().forEach(t -> lecture.addTime(t.day(), t.period()));
         return LectureDto.from(lectureRepository.save(lecture));
     }
 
     @Transactional
-    public LectureDto update(Long profId, Long lectureId, LectureUpdateReq req) {
-        Professor prof = getProfessor(profId);
-        Lecture lecture = myLecture(prof, lectureId);
-        checkDuplicateTimes(req.times());
-
-        if (req.maxCount() < lecture.getNowCount()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "정원은 현재 신청 인원(" + lecture.getNowCount() + "명)보다 작을 수 없습니다.");
-        }
-
-        List<LectureTime> newTimes = toTimes(req.times());
-        boolean timeChanged = !sameSlots(lecture.getTimes(), newTimes);
-        if (timeChanged && registrationRepository.existsByLecture(lecture)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "수강생이 있는 분반은 시간을 바꿀 수 없습니다.");
-        }
-        if (timeChanged) {
-            checkProfessorOverlap(prof, newTimes, lecture.getId());
-            lecture.replaceTimes(newTimes);
-        }
-        lecture.changeMaxCount(req.maxCount());
-        return LectureDto.from(lecture);
-    }
-
-    @Transactional
-    public void delete(Long profId, Long lectureId) {
-        Lecture lecture = myLecture(getProfessor(profId), lectureId);
-        if (registrationRepository.existsByLecture(lecture)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "수강생이 있는 분반은 삭제할 수 없습니다.");
-        }
-        lectureRepository.delete(lecture);
-    }
-
-    public List<StudentDto> students(Long profId, Long lectureId) {
-        Lecture lecture = myLecture(getProfessor(profId), lectureId);
-        return registrationRepository.findByLecture(lecture).stream()
-                .map(r -> StudentDto.from(r.getStudent()))
-                .toList();
-    }
-
-    private Lecture myLecture(Professor prof, Long lectureId) {
+    public void delete(Long studentId, Long lectureId) {
         Lecture lecture = findLecture(lectureId);
-        if (!lecture.getProfessor().getId().equals(prof.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 분반만 관리할 수 있습니다.");
+        if (!lecture.isCreatedBy(getStudent(studentId))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "내가 등록한 과목만 삭제할 수 있습니다.");
         }
-        return lecture;
-    }
-
-    private void checkProfessorOverlap(Professor prof, List<LectureTime> newTimes, Long exceptId) {
-        for (Lecture l : lectureRepository.findByProfessor(prof)) {
-            if (l.getId().equals(exceptId)) {
-                continue;
-            }
-            if (l.overlaps(newTimes)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "내가 개설한 " + l.getSubject().getName() + " 분반과 시간이 겹칩니다.");
-            }
+        if (lecture.getClassNum() == 1 && lectureRepository.findBySubject(lecture.getSubject()).size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "2분반을 먼저 삭제하세요.");
+        }
+        registrationRepository.deleteAll(registrationRepository.findByLecture(lecture));
+        lectureRepository.delete(lecture);
+        if (lectureRepository.findBySubject(lecture.getSubject()).isEmpty()) {
+            subjectRepository.delete(lecture.getSubject());
+        }
+        if (!lectureRepository.existsByProfessor(lecture.getProfessor())) {
+            professorRepository.delete(lecture.getProfessor());
         }
     }
 
@@ -301,17 +222,6 @@ public class SugangService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "같은 시간이 두 번 들어있습니다.");
             }
         }
-    }
-
-    private List<LectureTime> toTimes(List<TimeDto> times) {
-        return times.stream().map(t -> new LectureTime(null, t.day(), t.period())).toList();
-    }
-
-    private boolean sameSlots(List<LectureTime> a, List<LectureTime> b) {
-        if (a.size() != b.size()) {
-            return false;
-        }
-        return a.stream().allMatch(x -> b.stream().anyMatch(x::sameSlot));
     }
 
     @Transactional
@@ -346,12 +256,8 @@ public class SugangService {
     }
 
     @Transactional
-    public RecordDto finishPractice(Long studentId) {
-        Student student = getStudent(studentId);
-        closePractice(student, System.currentTimeMillis());
-        clearRegistrations(student);
-        return practiceRecordRepository.findFirstByStudentAndFinishedTrueOrderByIdDesc(student)
-                .map(RecordDto::from).orElse(null);
+    public void finishPractice(Long studentId) {
+        closePractice(getStudent(studentId), System.currentTimeMillis());
     }
 
     public RecordsDto records(Long studentId) {
@@ -386,7 +292,7 @@ public class SugangService {
     private void clearRegistrations(Student student) {
         List<Registration> mine = registrationRepository.findByStudent(student);
         for (Registration r : mine) {
-            r.getLecture().decreaseCount();
+            lectureRepository.decrease(r.getLecture().getId());
         }
         registrationRepository.deleteAll(mine);
     }
@@ -396,12 +302,12 @@ public class SugangService {
         if (lectureRepository.count() > 0) {
             return;
         }
-        Professor kim = professorRepository.save(new Professor("김교수", "kim@handong.ac.kr", "컴퓨터공학"));
-        Professor park = professorRepository.save(new Professor("박교수", "park@handong.ac.kr", "컴퓨터공학"));
-        Professor lee = professorRepository.save(new Professor("이교수", "lee@handong.ac.kr", "컴퓨터공학"));
-        Professor choi = professorRepository.save(new Professor("최교수", "choi@handong.ac.kr", "수학"));
-        Professor jung = professorRepository.save(new Professor("정교수", "jung@handong.ac.kr", "교양"));
-        Professor han = professorRepository.save(new Professor("한교수", "han@handong.ac.kr", "교양"));
+        Professor kim = professorRepository.save(new Professor("김교수"));
+        Professor park = professorRepository.save(new Professor("박교수"));
+        Professor lee = professorRepository.save(new Professor("이교수"));
+        Professor choi = professorRepository.save(new Professor("최교수"));
+        Professor jung = professorRepository.save(new Professor("정교수"));
+        Professor han = professorRepository.save(new Professor("한교수"));
         addLecture("자료구조", 3, kim, Day.MON, 1, Day.WED, 1);
         addLecture("웹서비스개발", 3, park, Day.TUE, 2, Day.THU, 2);
         addLecture("데이터베이스", 2, lee, Day.MON, 3, null, 0);
@@ -413,7 +319,7 @@ public class SugangService {
     }
 
     private void addLecture(String name, int credit, Professor prof, Day d1, int p1, Day d2, int p2) {
-        Subject subject = subjectRepository.save(new Subject(name, credit, prof.getMajor()));
+        Subject subject = subjectRepository.save(new Subject(name, credit));
         Lecture lecture = new Lecture(subject, prof, 1, 100);
         lecture.addTime(d1, p1);
         if (d2 != null) {

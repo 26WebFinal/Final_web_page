@@ -4,6 +4,38 @@ import api from "../api";
 import { useServerClock, formatTime } from "../serverClock";
 import { LEVELS, getErrorMessage } from "../utils";
 
+const GRAY = { fill: "none", stroke: "#6b6b6b", strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" };
+const RED = { ...GRAY, stroke: "#c8102e" };
+
+const ICONS = {
+    search: (
+        <>
+            <path {...GRAY} d="M27 40H10V8h22v14M15 15h12M15 21h12M15 27h6" />
+            <circle {...RED} cx="32" cy="32" r="6" />
+            <path {...RED} d="M36.5 36.5L41 41" />
+        </>
+    ),
+    plus: (
+        <>
+            <path {...GRAY} d="M28 40H10V8h22v14M15 15h12M15 21h12M15 27h6" />
+            <path {...RED} d="M34 26v14M27 33h14" />
+        </>
+    ),
+    cart: (
+        <>
+            <path {...GRAY} d="M6 9h5l5 24h21l4-16H13" />
+            <circle {...RED} cx="19" cy="39" r="3" />
+            <circle {...RED} cx="33" cy="39" r="3" />
+        </>
+    ),
+    pen: (
+        <>
+            <path {...GRAY} d="M28 40H10V8h22v12M15 15h12M15 21h12M15 27h6" />
+            <path {...RED} d="M28 39l1-5 10-10 4 4-10 10z" />
+        </>
+    ),
+};
+
 function HomePage() {
     const navigate = useNavigate();
     const now = useServerClock();
@@ -38,6 +70,13 @@ function HomePage() {
             .finally(() => setSending(false));
     };
 
+    const menus = [
+        { title: "조　회", sub: "최근 기록, 최고 기록", icon: ICONS.search, onClick: () => navigate("/student/records") },
+        { title: "과목 개설", sub: "과목 개설 · 내가 개설한 과목 조회/삭제", icon: ICONS.plus, onClick: () => navigate("/student/lectures") },
+        { title: "예비수강", sub: "내 시간표", icon: ICONS.cart, onClick: () => navigate("/student/prereg") },
+        { title: "수강신청", sub: "매 분 00~10초에 입장 가능", icon: ICONS.pen, onClick: handleEnter },
+    ];
+
     return (
         <div className="home">
             <section className="clock-card">
@@ -52,20 +91,22 @@ function HomePage() {
                 <span className="clock-date">{date}</span>
             </section>
 
-            <section className="card">
-                <h2 className="card-title">조회</h2>
-                <button className="big-btn big-btn-outline" onClick={() => navigate("/student/records")}>
-                    <span className="big-btn-main">조회</span>
-                    <span className="big-btn-sub">최근 기록 · 최고 기록 보기</span>
-                </button>
-            </section>
+            <nav className="menu-list">
+                {menus.map((m) => (
+                    <button key={m.title} className="menu-item" onClick={m.onClick} disabled={m.title === "수강신청" && sending}>
+                        <svg className="menu-icon" viewBox="0 0 48 48" aria-hidden="true">
+                            {m.icon}
+                        </svg>
+                        <span className="menu-text">
+                            <span className="menu-title">{m.title}</span>
+                            <span className="menu-sub">{m.sub}</span>
+                        </span>
+                        <span className="menu-arrow">›</span>
+                    </button>
+                ))}
+            </nav>
 
-            <section className="card card-grow">
-                <h2 className="card-title">수강신청</h2>
-                <button className="big-btn big-btn-primary" onClick={handleEnter} disabled={sending}>
-                    <span className="big-btn-main">수강신청</span>
-                    <span className="big-btn-sub">매 분 00~10초에 입장 가능</span>
-                </button>
+            <section className="home-level">
                 <div className="level-box">
                     <span className="level-title">수강신청 난이도</span>
                     <div className="level-group">
