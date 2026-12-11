@@ -30,47 +30,53 @@ function CountdownPage() {
 
     return (
         <div className="countdown">
-            <div className="level-chip">
-                {data.levelLabel} · 제한 {data.limitSec}초
-            </div>
+            <p className="count-line">
+                <b>{Math.max(count, 0)}</b>초 후 수강신청이 시작됩니다.
+            </p>
 
-            <section className="success-card">
-                <span className="success-title">입장 성공!</span>
-                <div className="success-grid">
-                    <div className="success-box">
-                        <span className="success-label">입장한 서버 시각</span>
-                        <span className="success-value">{data.serverTime}</span>
-                    </div>
-                    <div className="success-box">
-                        <span className="success-label">정각보다</span>
-                        <span className="success-value green">+{data.delaySec.toFixed(3)}초</span>
-                    </div>
+            <section>
+                <div className="rec-head">
+                    <h2 className="rec-title">입장 정보</h2>
                 </div>
+                <dl className="kv-list">
+                    <dt>난이도</dt>
+                    <dd>
+                        {data.levelLabel} (제한 {data.limitSec}초)
+                    </dd>
+                    <dt>입장 시각</dt>
+                    <dd>{data.serverTime}</dd>
+                    <dt>정각 대비</dt>
+                    <dd>+{data.delaySec.toFixed(3)}초</dd>
+                </dl>
             </section>
 
-            <section className="card">
-                <h2 className="card-title">이번 신청 순서</h2>
-                <p className="card-desc">
-                    아래 세 과목을 <b>순서대로 먼저</b> 신청한 뒤, 나머지 과목은 아무 순서로 신청하세요.
-                </p>
-                <ol className="priority-list">
-                    {data.priorities.map((lec, index) => (
-                        <li key={lec.id} className="priority-item">
-                            <span className="priority-rank">{index + 1}순위</span>
-                            <span className="priority-info">
-                <span className="priority-name">{lec.subjectName}</span>
-                <span className="priority-detail">
-                  {lec.classNum}분반 · {lec.profName} · {formatTimes(lec.times)}
-                </span>
-              </span>
-                        </li>
-                    ))}
-                </ol>
-            </section>
-
-            <section className="count-box">
-                <span className="count-number">{Math.max(count, 0)}</span>
-                <span className="count-text">초 후 수강신청 목록이 열립니다</span>
+            <section>
+                <div className="rec-head">
+                    <h2 className="rec-title">신청 순서</h2>
+                </div>
+                <p className="empty-note">아래 과목을 순서대로 먼저 신청한 뒤, 나머지는 자유롭게 신청하세요.</p>
+                <table className="rec-table">
+                    <thead>
+                        <tr>
+                            <th>순위</th>
+                            <th>과목</th>
+                            <th>교수</th>
+                            <th>시간</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.priorities.map((lec, index) => (
+                            <tr key={lec.id}>
+                                <th>{index + 1}</th>
+                                <td>
+                                    {lec.subjectName} {lec.classNum}분반
+                                </td>
+                                <td>{lec.profName}</td>
+                                <td>{formatTimes(lec.times)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </section>
         </div>
     );

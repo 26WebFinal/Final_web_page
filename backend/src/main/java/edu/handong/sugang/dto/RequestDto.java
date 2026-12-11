@@ -19,14 +19,9 @@ public class RequestDto {
 
     public record LectureReq(
             @NotBlank String subjectName,
+            @NotBlank String profName,
             @NotNull @Min(1) @Max(6) Integer credit,
-            @NotNull @Min(1) Integer classNum,
-            @NotNull @Min(1) Integer maxCount,
-            @NotEmpty List<@Valid TimeDto> times
-    ) {
-    }
-
-    public record LectureUpdateReq(
+            @NotNull @Min(1) @Max(2) Integer classNum,
             @NotNull @Min(1) Integer maxCount,
             @NotEmpty List<@Valid TimeDto> times
     ) {

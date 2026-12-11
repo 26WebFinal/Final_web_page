@@ -1,13 +1,12 @@
 import { useEffect, useRef } from "react";
 import axios from "axios";
-import { USE_MOCK, API_URL } from "../api";
-import { mockLogin, mockReset } from "../mock";
+import { API_URL, login } from "../api";
 
 function LoginPage() {
   const googleBtn = useRef(null);
 
   useEffect(() => {
-    if (USE_MOCK || !window.google) {
+    if (!window.google) {
       return;
     }
     window.google.accounts.id.initialize({
@@ -16,7 +15,7 @@ function LoginPage() {
         axios
           .post(API_URL + "/api/user/google", { credential: res.credential })
           .then((r) => {
-            mockLogin("STUDENT", r.data.id);
+            login(r.data.id);
             window.location.href = "/";
           })
           .catch((e) => alert(e.response?.data?.message || "구글 로그인에 실패했습니다."));
@@ -25,16 +24,6 @@ function LoginPage() {
     window.google.accounts.id.renderButton(googleBtn.current, { theme: "outline", size: "large" });
   }, []);
 
-  const handleLogin = (role) => {
-    mockLogin(role);
-    window.location.href = "/";
-  };
-
-  const handleReset = () => {
-    mockReset();
-    alert("테스트 데이터를 처음 상태로 되돌렸습니다.");
-  };
-
   return (
     <div className="login-page">
       <h1>모의 수강신청 사이트</h1>
@@ -42,35 +31,11 @@ function LoginPage() {
 
       <div className="login-cards">
         <div className="login-card">
-          <h2>학생 로그인</h2>
-          <p>과목 검색, 수강신청, 내 장바구니</p>
-          {USE_MOCK ? (
-            <button className="btn btn-primary" onClick={() => handleLogin("STUDENT")}>
-              Google로 로그인
-            </button>
-          ) : (
-            <div ref={googleBtn} />
-          )}
-        </div>
-        <div className="login-card">
-          <h2>교수 로그인</h2>
-          <p>과목 등록, 교수용 시간표</p>
-          <button className="btn btn-primary" onClick={() => handleLogin("PROFESSOR")}>
-            데모 로그인
-          </button>
+          <h2>로그인</h2>
+          <p>예비수강 등록, 수강신청 연습, 기록 조회</p>
+          <div ref={googleBtn} />
         </div>
       </div>
-
-      <p className="hint">등록된 이메일로 로그인하면 학생·교수 화면으로 자동 이동합니다.</p>
-
-      {USE_MOCK && (
-        <div className="mock-box">
-          테스트 모드: 서버 없이 가짜 데이터로 동작합니다.
-          <button className="btn btn-light" onClick={handleReset}>
-            테스트 데이터 초기화
-          </button>
-        </div>
-      )}
     </div>
   );
 }

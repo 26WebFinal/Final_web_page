@@ -1,23 +1,17 @@
-import { NavLink } from "react-router-dom";
-import { mockLogout } from "../mock";
+import { logout } from "../api";
 
 function Header({ user }) {
-  const isStudent = user.role === "STUDENT";
-
   const handleLogout = () => {
-    mockLogout();
+    logout();
     window.location.href = "/";
   };
 
   return (
       <header className="header">
-        <div className={isStudent ? "header-inner header-mobile" : "header-inner"}>
+        <div className="header-inner header-mobile">
           <span className="logo">모수</span>
-          <nav className="nav">{!isStudent && <NavLink to="/prof">수강등록</NavLink>}</nav>
           <div className="user-box">
-          <span>
-            {user.name} ({isStudent ? "학생" : "교수"})
-          </span>
+            <span>{user.name}</span>
             <button className="btn btn-light" onClick={handleLogout}>
               로그아웃
             </button>

@@ -1,61 +1,46 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api";
 import Timetable from "../components/Timetable";
-import LectureModal from "../components/LectureModal";
-import { formatTimes, getErrorMessage } from "../utils";
+import LectureList from "../components/LectureList";
+import { getErrorMessage } from "../utils";
 
-function ProfessorPage({ user }) {
-  const [lectures, setLectures] = useState([]);
-  const [showModal, setShowModal] = useState(false);
+function ProfessorPage() {
+  const navigate = useNavigate();
+  const [timetable, setTimetable] = useState([]);
 
-  const loadLectures = () => {
+  const load = () => {
     api
-      .get("/api/prof/lectures")
-      .then((res) => setLectures(res.data))
+      .get("/api/register")
+      .then((res) => setTimetable(res.data))
       .catch((err) => alert(getErrorMessage(err)));
   };
 
-  useEffect(() => {
-    loadLectures();
-  }, []);
+  useEffect(load, []);
 
-  const handleCreated = () => {
-    setShowModal(false);
-    loadLectures();
+  const handleWithdraw = (lec) => {
+    if (!window.confirm(lec.subjectName + " " + lec.classNum + "분반 수강을 철회할까요?")) {
+      return;
+    }
+    api
+      .delete("/api/register/" + lec.id)
+      .then(load)
+      .catch((err) => alert(getErrorMessage(err)));
   };
 
   return (
     <div>
-      <div className="page-header">
-        <h2 className="page-title">수강등록</h2>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>
-          과목 개설
-        </button>
-      </div>
+      <button className="back-btn" onClick={() => navigate("/student")}>
+        ← 홈으로
+      </button>
+      <h2 className="page-title">예비수강</h2>
 
-      <h3 className="section-title">교수용 시간표</h3>
-      <Timetable lectures={lectures} />
+      <h3 className="section-title">내 시간표</h3>
+      <p className="empty-note">수강신청 연습에서 신청에 성공한 과목이 표시됩니다.</p>
+      <Timetable lectures={timetable} />
 
-      <h3 className="section-title">내가 개설한 과목</h3>
-      <div className="list">
-        {lectures.length === 0 && <p className="empty">아직 개설한 과목이 없습니다.</p>}
-        {lectures.map((lec) => (
-          <div className="list-item" key={lec.id}>
-            <div className="item-info">
-              <div className="item-title">
-                {lec.subjectName}
-                <span className="badge">{lec.classNum}분반</span>
-              </div>
-              <div className="item-detail">
-                <span>시간 {formatTimes(lec.times)}</span>
-                <span>{lec.credit}학점</span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {showModal && <LectureModal user={user} onClose={() => setShowModal(false)} onCreated={handleCreated} />}
+      <h3 className="section-title">수강 중인 과목</h3>
+      <LectureList lectures={timetable} emptyText="신청한 과목이 없습니다." actionText="철회" onAction={handleWithdraw} />
     </div>
   );
 }

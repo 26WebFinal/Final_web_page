@@ -14,10 +14,6 @@ public class SugangDomain {
         MON, TUE, WED, THU, FRI
     }
 
-    public enum RegisterStatus {
-        APPLIED, CONFIRMED
-    }
-
     public enum Level {
         EASY("쉬움", 10), NORMAL("보통", 7), HARD("어려움", 5);
 
@@ -41,32 +37,22 @@ public class SugangDomain {
         @GeneratedValue(strategy = GenerationType.IDENTITY)
         private Long id;
 
-        @Column(nullable = false, unique = true)
-        private String studentNum;
-
         @Column(nullable = false)
         private String name;
 
         @Column(nullable = false, unique = true)
         private String email;
 
-        private String major;
-
         protected Student() {
         }
 
-        public Student(String studentNum, String name, String email, String major) {
-            this.studentNum = studentNum;
+        public Student(String name, String email) {
             this.name = name;
             this.email = email;
-            this.major = major;
         }
 
         public Long getId() { return id; }
-        public String getStudentNum() { return studentNum; }
         public String getName() { return name; }
-        public String getEmail() { return email; }
-        public String getMajor() { return major; }
     }
 
     @Entity(name = "Professor")
@@ -80,24 +66,14 @@ public class SugangDomain {
         @Column(nullable = false)
         private String name;
 
-        @Column(nullable = false, unique = true)
-        private String email;
-
-        private String major;
-
         protected Professor() {
         }
 
-        public Professor(String name, String email, String major) {
+        public Professor(String name) {
             this.name = name;
-            this.email = email;
-            this.major = major;
         }
 
-        public Long getId() { return id; }
         public String getName() { return name; }
-        public String getEmail() { return email; }
-        public String getMajor() { return major; }
     }
 
     @Entity(name = "Subject")
@@ -114,21 +90,16 @@ public class SugangDomain {
         @Column(nullable = false)
         private int credit;
 
-        private String major;
-
         protected Subject() {
         }
 
-        public Subject(String name, int credit, String major) {
+        public Subject(String name, int credit) {
             this.name = name;
             this.credit = credit;
-            this.major = major;
         }
 
-        public Long getId() { return id; }
         public String getName() { return name; }
         public int getCredit() { return credit; }
-        public String getMajor() { return major; }
     }
 
     @Entity(name = "Lecture")
@@ -146,6 +117,10 @@ public class SugangDomain {
         @ManyToOne(fetch = FetchType.LAZY)
         @JoinColumn(name = "professor_id", nullable = false)
         private Professor professor;
+
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "creator_id")
+        private Student creator;
 
         @Column(name = "class_num", nullable = false)
         private int classNum;
@@ -170,33 +145,16 @@ public class SugangDomain {
             this.nowCount = 0;
         }
 
+        public void setCreator(Student creator) {
+            this.creator = creator;
+        }
+
+        public boolean isCreatedBy(Student student) {
+            return creator != null && creator.getId().equals(student.getId());
+        }
+
         public void addTime(Day day, int period) {
             times.add(new LectureTime(this, day, period));
-        }
-
-        public void replaceTimes(List<LectureTime> newTimes) {
-            times.clear();
-            for (LectureTime t : newTimes) {
-                addTime(t.getDay(), t.getPeriod());
-            }
-        }
-
-        public void changeMaxCount(int maxCount) {
-            this.maxCount = maxCount;
-        }
-
-        public boolean isFull() {
-            return nowCount >= maxCount;
-        }
-
-        public void increaseCount() {
-            nowCount++;
-        }
-
-        public void decreaseCount() {
-            if (nowCount > 0) {
-                nowCount--;
-            }
         }
 
         public boolean overlaps(List<LectureTime> others) {
@@ -214,8 +172,6 @@ public class SugangDomain {
         public Subject getSubject() { return subject; }
         public Professor getProfessor() { return professor; }
         public int getClassNum() { return classNum; }
-        public int getMaxCount() { return maxCount; }
-        public int getNowCount() { return nowCount; }
         public List<LectureTime> getTimes() { return times; }
     }
 
@@ -251,8 +207,6 @@ public class SugangDomain {
             return day == other.day && period == other.period;
         }
 
-        public Long getId() { return id; }
-        public Lecture getLecture() { return lecture; }
         public Day getDay() { return day; }
         public int getPeriod() { return period; }
     }
@@ -273,32 +227,15 @@ public class SugangDomain {
         @JoinColumn(name = "lecture_id", nullable = false)
         private Lecture lecture;
 
-        @Enumerated(EnumType.STRING)
-        @Column(nullable = false, length = 10)
-        private RegisterStatus status;
-
-        @Column(nullable = false)
-        private LocalDateTime createdAt;
-
         protected Registration() {
         }
 
         public Registration(Student student, Lecture lecture) {
             this.student = student;
             this.lecture = lecture;
-            this.status = RegisterStatus.APPLIED;
-            this.createdAt = LocalDateTime.now();
         }
 
-        public void confirm() {
-            this.status = RegisterStatus.CONFIRMED;
-        }
-
-        public Long getId() { return id; }
-        public Student getStudent() { return student; }
         public Lecture getLecture() { return lecture; }
-        public RegisterStatus getStatus() { return status; }
-        public LocalDateTime getCreatedAt() { return createdAt; }
     }
 
     @Entity(name = "PracticeRecord")
@@ -362,12 +299,9 @@ public class SugangDomain {
             return Arrays.stream(priorityIds.split(",")).map(Long::valueOf).toList();
         }
 
-        public Long getId() { return id; }
-        public Student getStudent() { return student; }
         public Level getLevel() { return level; }
         public long getStartMs() { return startMs; }
         public long getDelayMs() { return delayMs; }
-        public boolean isFinished() { return finished; }
         public int getSuccessCount() { return successCount; }
         public boolean isSuccess() { return success; }
         public long getElapsedMs() { return elapsedMs; }

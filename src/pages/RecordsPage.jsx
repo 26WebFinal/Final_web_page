@@ -10,27 +10,8 @@ function formatDate(text) {
     return text.slice(0, 16).replace("T", " ");
 }
 
-function RecordRow({ label, record }) {
-    return (
-        <div className="best-row">
-            <span className="best-level">{label}</span>
-            {record ? (
-                <>
-                    <div className="best-info">
-            <span className="best-main">
-              {record.count}/8과목 · {record.elapsedSec.toFixed(3)}초
-            </span>
-                        <span className="best-sub">
-              입장 +{record.delaySec.toFixed(3)}초 · {formatDate(record.createdAt)}
-            </span>
-                    </div>
-                    <span className={record.success ? "result-chip ok" : "result-chip fail"}>{record.success ? "성공" : "시간 초과"}</span>
-                </>
-            ) : (
-                <span className="best-empty">기록 없음</span>
-            )}
-        </div>
-    );
+function Result({ success }) {
+    return <span className={success ? "result-ok" : "result-fail"}>{success ? "성공" : "시간 초과"}</span>;
 }
 
 function RecordsPage() {
@@ -56,45 +37,69 @@ function RecordsPage() {
                 ← 홈으로
             </button>
 
-            <section className="card">
-                <div className="card-head">
-                    <h2 className="card-title">최근 기록</h2>
-                    {recent && <span className="card-date">{formatDate(recent.createdAt)}</span>}
+            <section>
+                <div className="rec-head">
+                    <h2 className="rec-title">최근 기록</h2>
+                    {recent && <span className="rec-meta">{formatDate(recent.createdAt)}</span>}
                 </div>
                 {recent ? (
-                    <>
-                        <div className="recent-row">
-              <span className="recent-count">
-                {recent.count}
-                  <small> / 8과목</small>
-              </span>
-                            <span className={recent.success ? "result-chip ok" : "result-chip fail"}>{recent.success ? "성공" : "시간 초과"}</span>
-                        </div>
-                        <div className="recent-grid">
-                            <div className="recent-box">
-                                <span>난이도</span>
-                                <b>{recent.level}</b>
-                            </div>
-                            <div className="recent-box">
-                                <span>걸린 시간</span>
-                                <b>{recent.elapsedSec.toFixed(3)}초</b>
-                            </div>
-                            <div className="recent-box">
-                                <span>입장</span>
-                                <b>+{recent.delaySec.toFixed(3)}초</b>
-                            </div>
-                        </div>
-                    </>
+                    <dl className="kv-list">
+                        <dt>결과</dt>
+                        <dd>
+                            <Result success={recent.success} />
+                        </dd>
+                        <dt>신청 과목</dt>
+                        <dd>{recent.count} / 8</dd>
+                        <dt>난이도</dt>
+                        <dd>{recent.level}</dd>
+                        <dt>걸린 시간</dt>
+                        <dd>{recent.elapsedSec.toFixed(3)}초</dd>
+                        <dt>입장 지연</dt>
+                        <dd>+{recent.delaySec.toFixed(3)}초</dd>
+                    </dl>
                 ) : (
                     <p className="empty">아직 연습 기록이 없습니다.</p>
                 )}
             </section>
 
-            <section className="card">
-                <h2 className="card-title">난이도별 최고 기록</h2>
-                <RecordRow label="쉬움" record={data.easy} />
-                <RecordRow label="보통" record={data.normal} />
-                <RecordRow label="어려움" record={data.hard} />
+            <section>
+                <div className="rec-head">
+                    <h2 className="rec-title">난이도별 최고 기록</h2>
+                </div>
+                <table className="rec-table">
+                    <thead>
+                        <tr>
+                            <th>난이도</th>
+                            <th>과목</th>
+                            <th>시간</th>
+                            <th>결과</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {[
+                            ["쉬움", data.easy],
+                            ["보통", data.normal],
+                            ["어려움", data.hard],
+                        ].map(([label, r]) => (
+                            <tr key={label}>
+                                <th>{label}</th>
+                                {r ? (
+                                    <>
+                                        <td>{r.count} / 8</td>
+                                        <td>{r.elapsedSec.toFixed(3)}초</td>
+                                        <td>
+                                            <Result success={r.success} />
+                                        </td>
+                                    </>
+                                ) : (
+                                    <td colSpan={3} className="rec-none">
+                                        기록 없음
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </section>
         </div>
     );
