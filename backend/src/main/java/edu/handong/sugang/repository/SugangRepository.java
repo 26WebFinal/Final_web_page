@@ -1,7 +1,9 @@
 package edu.handong.sugang.repository;
 
 import edu.handong.sugang.domain.SugangDomain.*;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -58,6 +60,9 @@ public interface SugangRepository {
 
         long countByStudent(Student student);
 
+        @Query("select r.lecture.id from Registration r where r.student = :student")
+        List<Long> findLectureIds(@Param("student") Student student);
+
         @Modifying
         @Query("delete from Registration r where r.student = :student")
         int deleteAllOf(@Param("student") Student student);
@@ -65,6 +70,9 @@ public interface SugangRepository {
 
     interface PracticeRecordRepository extends JpaRepository<PracticeRecord, Long> {
         Optional<PracticeRecord> findFirstByStudentAndFinishedFalseOrderByIdDesc(Student student);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        Optional<PracticeRecord> findTopByStudentAndFinishedFalseOrderByIdDesc(Student student);
 
         Optional<PracticeRecord> findFirstByStudentAndFinishedTrueOrderByIdDesc(Student student);
 
