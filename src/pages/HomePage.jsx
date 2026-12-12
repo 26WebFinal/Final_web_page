@@ -58,8 +58,18 @@ function HomePage() {
         if (sending) {
             return;
         }
+        const clicked = serverNow();
+        const ms = clicked % 60000;
+        if (ms >= 10000) {
+            const sec = ms / 1000;
+            setPopup({
+                serverTime: formatTime(clicked),
+                message: ms >= 50000 ? (60 - sec).toFixed(3) + "초 빨리 눌렀습니다." : (sec - 10).toFixed(3) + "초 늦게 눌렀습니다.",
+            });
+            return;
+        }
         const request = api.post("/api/practice/enter", { level: level });
-        if (serverNow() % 60000 < 10000) {
+        if (ms < 9500) {
             pendingEnter.current = request;
             navigate("/student/countdown");
             return;
