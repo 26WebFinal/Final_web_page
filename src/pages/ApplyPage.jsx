@@ -9,7 +9,7 @@ function ApplyPage() {
     const data = location.state;
     const startRef = useRef(Date.now());
     const [now, setNow] = useState(Date.now());
-    const [lectures, setLectures] = useState([]);
+    const [lectures] = useState(() => shuffle(data?.lectures || []));
     const [picked, setPicked] = useState([]);
     const [toast, setToast] = useState("");
     const [result, setResult] = useState(null);
@@ -19,7 +19,6 @@ function ApplyPage() {
         if (!data) {
             return;
         }
-        api.get("/api/lectures").then((res) => setLectures(shuffle(res.data)));
         const timer = setInterval(() => setNow(Date.now()), 47);
         return () => {
             clearInterval(timer);
