@@ -98,6 +98,7 @@ public class SugangDomain {
             this.credit = credit;
         }
 
+        public Long getId() { return id; }
         public String getName() { return name; }
         public int getCredit() { return credit; }
     }

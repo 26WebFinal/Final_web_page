@@ -113,7 +113,9 @@ public class SugangService {
         }
 
         List<Registration> mine = registrationRepository.findByStudent(student);
-        List<Long> priorities = practice.getPriorityList().stream().filter(lectureRepository::existsById).toList();
+        Set<Long> existing = new HashSet<>();
+        lectureRepository.findAllById(practice.getPriorityList()).forEach(l -> existing.add(l.getId()));
+        List<Long> priorities = practice.getPriorityList().stream().filter(existing::contains).toList();
         for (int i = 0; i < priorities.size(); i++) {
             Long id = priorities.get(i);
             boolean done = mine.stream().anyMatch(r -> r.getLecture().getId().equals(id));
@@ -125,10 +127,10 @@ public class SugangService {
             }
         }
 
-        if (registrationRepository.existsByStudentAndLecture(student, lecture)) {
+        if (mine.stream().anyMatch(r -> r.getLecture().getId().equals(lecture.getId()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 신청한 분반입니다.");
         }
-        if (registrationRepository.existsByStudentAndLecture_Subject(student, lecture.getSubject())) {
+        if (mine.stream().anyMatch(r -> r.getLecture().getSubject().getId().equals(lecture.getSubject().getId()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 같은 과목을 신청했습니다.");
         }
         int total = mine.stream().mapToInt(r -> r.getLecture().getSubject().getCredit()).sum();
@@ -283,18 +285,15 @@ public class SugangService {
         if (open == null) {
             return;
         }
-        int count = registrationRepository.findByStudent(student).size();
+        int count = (int) registrationRepository.countByStudent(student);
         long limitMs = open.getLevel().getSeconds() * 1000L;
         long elapsed = Math.max(0, Math.min(now - open.getStartMs(), limitMs));
         open.finish(count, elapsed);
     }
 
     private void clearRegistrations(Student student) {
-        List<Registration> mine = registrationRepository.findByStudent(student);
-        for (Registration r : mine) {
-            lectureRepository.decrease(r.getLecture().getId());
-        }
-        registrationRepository.deleteAll(mine);
+        lectureRepository.decreaseAllOf(student);
+        registrationRepository.deleteAllOf(student);
     }
 
     @Transactional

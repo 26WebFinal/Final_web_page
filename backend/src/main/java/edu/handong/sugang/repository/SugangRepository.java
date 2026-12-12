@@ -38,6 +38,11 @@ public interface SugangRepository {
         @Modifying
         @Query("update Lecture l set l.nowCount = l.nowCount - 1 where l.id = :id and l.nowCount > 0")
         int decrease(@Param("id") Long id);
+
+        @Modifying
+        @Query("update Lecture l set l.nowCount = l.nowCount - 1 where l.nowCount > 0"
+                + " and l.id in (select r.lecture.id from Registration r where r.student = :student)")
+        int decreaseAllOf(@Param("student") Student student);
     }
 
     interface RegistrationRepository extends JpaRepository<Registration, Long> {
@@ -50,6 +55,12 @@ public interface SugangRepository {
         Optional<Registration> findByStudentAndLecture(Student student, Lecture lecture);
 
         boolean existsByStudentAndLecture_Subject(Student student, Subject subject);
+
+        long countByStudent(Student student);
+
+        @Modifying
+        @Query("delete from Registration r where r.student = :student")
+        int deleteAllOf(@Param("student") Student student);
     }
 
     interface PracticeRecordRepository extends JpaRepository<PracticeRecord, Long> {
