@@ -275,7 +275,7 @@ public class SugangService {
             return new EnterDto(false, time, message, sec, level.getLabel(), level.getSeconds(), List.of(), List.of());
         }
 
-        closePractice(student, now);
+        closePractice(student);
         clearRegistrations(student);
 
         Map<Long, LectureDto> cache = lectures();
@@ -294,7 +294,7 @@ public class SugangService {
 
     @Transactional
     public void finishPractice(Long studentId) {
-        closePractice(getStudent(studentId), System.currentTimeMillis());
+        closePractice(studentRepository.getReferenceById(studentId));
     }
 
     private final Map<Long, RecordsDto> recordsCache = new ConcurrentHashMap<>();
@@ -336,16 +336,14 @@ public class SugangService {
         });
     }
 
-    private void closePractice(Student student, long now) {
-        PracticeRecord open = practiceRecordRepository.findFirstByStudentAndFinishedFalseOrderByIdDesc(student).orElse(null);
+    private void closePractice(Student student) {
+        PracticeRecord open = practiceRecordRepository.findTopByStudentAndFinishedFalseOrderByIdDesc(student).orElse(null);
         if (open == null) {
             return;
         }
         clearRecordsAfterCommit(student.getId());
         int count = (int) registrationRepository.countByStudent(student);
-        long limitMs = open.getLevel().getSeconds() * 1000L;
-        long elapsed = Math.max(0, Math.min(now - open.getStartMs(), limitMs));
-        open.finish(count, elapsed);
+        open.finish(count, open.getLevel().getSeconds() * 1000L);
     }
 
     private void clearRegistrations(Student student) {
