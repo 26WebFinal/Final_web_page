@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../api";
 import { useServerClock, formatTime, serverNow } from "../serverClock";
 import { pendingEnter } from "./CountdownPage";
-import { LEVELS, getErrorMessage } from "../utils";
+import { LEVELS, getErrorMessage, shuffle } from "../utils";
 
 const GRAY = { fill: "none", stroke: "#6b6b6b", strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" };
 const RED = { ...GRAY, stroke: "#c8102e" };
@@ -44,6 +44,25 @@ function HomePage() {
     const [level, setLevel] = useState(localStorage.getItem("practiceLevel") || "NORMAL");
     const [popup, setPopup] = useState(location.state?.popup || null);
     const [sending, setSending] = useState(false);
+    const [lectures, setLectures] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem("lectures")) || [];
+        } catch {
+            return [];
+        }
+    });
+
+    useEffect(() => {
+        api
+            .get("/api/lectures")
+            .then((res) => {
+                setLectures(res.data);
+                try {
+                    localStorage.setItem("lectures", JSON.stringify(res.data));
+                } catch {}
+            })
+            .catch(() => {});
+    }, []);
 
     const time = formatTime(now);
     const d = new Date(now);
@@ -68,9 +87,19 @@ function HomePage() {
             });
             return;
         }
-        const request = api.post("/api/practice/enter", { level: level });
+        const priorities = shuffle(lectures).slice(0, 3);
+        const request = api.post("/api/practice/enter", {
+            level: level,
+            priorityIds: priorities.length ? priorities.map((p) => p.id) : null,
+        });
         if (ms < 9500) {
-            pendingEnter.current = request;
+            const lv = LEVELS.find((l) => l.value === level);
+            pendingEnter.current = {
+                request,
+                data: lectures.length
+                    ? { serverTime: formatTime(clicked), delaySec: ms / 1000, levelLabel: lv.label, limitSec: lv.sec, priorities, lectures }
+                    : null,
+            };
             navigate("/student/countdown");
             return;
         }
@@ -78,7 +107,7 @@ function HomePage() {
         request
             .then((res) => {
                 if (res.data.ok) {
-                    pendingEnter.current = Promise.resolve(res);
+                    pendingEnter.current = { request: Promise.resolve(res), data: null };
                     navigate("/student/countdown");
                 } else {
                     setPopup(res.data);

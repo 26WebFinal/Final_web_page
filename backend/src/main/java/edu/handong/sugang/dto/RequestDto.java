@@ -11,7 +11,7 @@ public class RequestDto {
 
     public record RegisterReq(@NotNull Long lectureId) {
     }
-    public record EnterReq(@NotNull Level level) {
+    public record EnterReq(@NotNull Level level, List<Long> priorityIds) {
     }
 
     public record TimeDto(@NotNull Day day, @Min(1) @Max(9) int period) {

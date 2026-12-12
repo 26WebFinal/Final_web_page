@@ -82,7 +82,7 @@ public class SugangController {
     @PostMapping("/practice/enter")
     public EnterDto enter(@RequestHeader("X-User-Id") Long studentId,
                           @Valid @RequestBody EnterReq req) {
-        return service.enter(studentId, req.level());
+        return service.enter(studentId, req.level(), req.priorityIds());
     }
 
     @PostMapping("/practice/finish")

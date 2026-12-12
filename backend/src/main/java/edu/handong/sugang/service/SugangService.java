@@ -136,7 +136,7 @@ public class SugangService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 분반입니다.");
         }
 
-        if (now < practice.getStartMs()) {
+        if (now < practice.getStartMs() - 1000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아직 신청 시간이 아닙니다.");
         }
         if (now > practice.getStartMs() + practice.getLevel().getSeconds() * 1000L) {
@@ -258,7 +258,7 @@ public class SugangService {
     }
 
     @Transactional
-    public EnterDto enter(Long studentId, Level level) {
+    public EnterDto enter(Long studentId, Level level, List<Long> priorityIds) {
         long now = System.currentTimeMillis();
         Student student = getStudent(studentId);
         String time = Instant.ofEpochMilli(now).atZone(SEOUL).format(TIME_FORMAT);
@@ -278,9 +278,14 @@ public class SugangService {
         closePractice(student, now);
         clearRegistrations(student);
 
-        List<LectureDto> all = new ArrayList<>(lectures().values());
+        Map<Long, LectureDto> cache = lectures();
+        List<LectureDto> all = new ArrayList<>(cache.values());
         Collections.shuffle(all);
-        List<LectureDto> top = all.subList(0, Math.min(3, all.size()));
+        int size = Math.min(3, all.size());
+        List<LectureDto> top = priorityIds != null && priorityIds.size() == size
+                && new HashSet<>(priorityIds).size() == size && cache.keySet().containsAll(priorityIds)
+                ? priorityIds.stream().map(cache::get).toList()
+                : all.subList(0, size);
         String ids = String.join(",", top.stream().map(l -> String.valueOf(l.id())).toList());
 
         practiceRecordRepository.save(new PracticeRecord(student, level, ids, now + 3000, msInMinute));

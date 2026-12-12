@@ -6,8 +6,10 @@ export const pendingEnter = { current: null };
 
 function CountdownPage() {
     const navigate = useNavigate();
-    const [request] = useState(() => pendingEnter.current);
-    const [data, setData] = useState(null);
+    const [pending] = useState(() => pendingEnter.current);
+    const request = pending?.request;
+    const [data, setData] = useState(pending?.data || null);
+    const [confirmed, setConfirmed] = useState(false);
     const [count, setCount] = useState(3);
 
     useEffect(() => {
@@ -18,7 +20,8 @@ function CountdownPage() {
         request
             .then((res) => {
                 if (res.data.ok) {
-                    setData(res.data);
+                    setData((prev) => (prev ? { ...prev, priorities: res.data.priorities, lectures: res.data.lectures } : res.data));
+                    setConfirmed(true);
                 } else {
                     navigate("/student", { replace: true, state: { popup: res.data } });
                 }
@@ -34,10 +37,10 @@ function CountdownPage() {
     }, []);
 
     useEffect(() => {
-        if (data && count <= 0) {
+        if (confirmed && count <= 0) {
             navigate("/student/apply", { state: data, replace: true });
         }
-    }, [count, data]);
+    }, [count, confirmed]);
 
     if (!request) {
         return <Navigate to="/student" />;
