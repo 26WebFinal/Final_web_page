@@ -14,14 +14,29 @@ function Result({ success }) {
     return <span className={success ? "result-ok" : "result-fail"}>{success ? "성공" : "시간 초과"}</span>;
 }
 
+const cacheKey = () => "records:" + localStorage.getItem("userId");
+
+function readCache() {
+    try {
+        return JSON.parse(localStorage.getItem(cacheKey()));
+    } catch {
+        return null;
+    }
+}
+
 function RecordsPage() {
     const navigate = useNavigate();
-    const [data, setData] = useState(null);
+    const [data, setData] = useState(readCache);
 
     useEffect(() => {
         api
             .get("/api/practice/records")
-            .then((res) => setData(res.data))
+            .then((res) => {
+                setData(res.data);
+                try {
+                    localStorage.setItem(cacheKey(), JSON.stringify(res.data));
+                } catch {}
+            })
             .catch((err) => alert(getErrorMessage(err)));
     }, []);
 

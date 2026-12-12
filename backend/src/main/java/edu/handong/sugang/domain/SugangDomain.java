@@ -300,6 +300,7 @@ public class SugangDomain {
             return Arrays.stream(priorityIds.split(",")).map(Long::valueOf).toList();
         }
 
+        public Long getId() { return id; }
         public Level getLevel() { return level; }
         public long getStartMs() { return startMs; }
         public long getDelayMs() { return delayMs; }

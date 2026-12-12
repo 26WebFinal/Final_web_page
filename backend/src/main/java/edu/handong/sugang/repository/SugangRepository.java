@@ -74,8 +74,6 @@ public interface SugangRepository {
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         Optional<PracticeRecord> findTopByStudentAndFinishedFalseOrderByIdDesc(Student student);
 
-        Optional<PracticeRecord> findFirstByStudentAndFinishedTrueOrderByIdDesc(Student student);
-
-        List<PracticeRecord> findByStudentAndLevelAndFinishedTrue(Student student, Level level);
+        List<PracticeRecord> findByStudentAndFinishedTrue(Student student);
     }
 }

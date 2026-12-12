@@ -24,6 +24,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Transactional(readOnly = true)
@@ -175,6 +177,7 @@ public class SugangService {
         }
         registrationRepository.save(new Registration(student, lectureRepository.getReferenceById(lectureId)));
         if (mineIds.size() + 1 >= 8) {
+            clearRecordsAfterCommit(studentId);
             practice.finish(mineIds.size() + 1, now - practice.getStartMs());
         }
     }
@@ -289,16 +292,27 @@ public class SugangService {
         closePractice(getStudent(studentId), System.currentTimeMillis());
     }
 
+    private final Map<Long, RecordsDto> recordsCache = new ConcurrentHashMap<>();
+
     public RecordsDto records(Long studentId) {
-        Student student = getStudent(studentId);
-        RecordDto recent = practiceRecordRepository.findFirstByStudentAndFinishedTrueOrderByIdDesc(student)
-                .map(RecordDto::from).orElse(null);
-        return new RecordsDto(recent, best(student, Level.EASY), best(student, Level.NORMAL), best(student, Level.HARD));
+        RecordsDto cached = recordsCache.get(studentId);
+        if (cached != null) {
+            return cached;
+        }
+        List<PracticeRecord> finished = practiceRecordRepository.findByStudentAndFinishedTrue(getStudent(studentId));
+        PracticeRecord recent = finished.stream().max(Comparator.comparing(PracticeRecord::getId)).orElse(null);
+        RecordsDto result = new RecordsDto(recent == null ? null : RecordDto.from(recent),
+                best(finished, Level.EASY), best(finished, Level.NORMAL), best(finished, Level.HARD));
+        recordsCache.put(studentId, result);
+        return result;
     }
 
-    private RecordDto best(Student student, Level level) {
+    private RecordDto best(List<PracticeRecord> finished, Level level) {
         PracticeRecord best = null;
-        for (PracticeRecord p : practiceRecordRepository.findByStudentAndLevelAndFinishedTrue(student, level)) {
+        for (PracticeRecord p : finished) {
+            if (p.getLevel() != level) {
+                continue;
+            }
             if (best == null || p.getSuccessCount() > best.getSuccessCount()
                     || (p.getSuccessCount() == best.getSuccessCount() && p.getElapsedMs() < best.getElapsedMs())) {
                 best = p;
@@ -307,11 +321,22 @@ public class SugangService {
         return best == null ? null : RecordDto.from(best);
     }
 
+    private void clearRecordsAfterCommit(Long studentId) {
+        recordsCache.remove(studentId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                recordsCache.remove(studentId);
+            }
+        });
+    }
+
     private void closePractice(Student student, long now) {
         PracticeRecord open = practiceRecordRepository.findFirstByStudentAndFinishedFalseOrderByIdDesc(student).orElse(null);
         if (open == null) {
             return;
         }
+        clearRecordsAfterCommit(student.getId());
         int count = (int) registrationRepository.countByStudent(student);
         long limitMs = open.getLevel().getSeconds() * 1000L;
         long elapsed = Math.max(0, Math.min(now - open.getStartMs(), limitMs));
