@@ -25,7 +25,7 @@ public class ResponseDto {
     }
 
     public record EnterDto(boolean ok, String serverTime, String message, double delaySec,
-                           String levelLabel, int limitSec, List<LectureDto> priorities) {
+                           String levelLabel, int limitSec, List<LectureDto> priorities, List<LectureDto> lectures) {
     }
 
     public record RecordDto(String level, int count, boolean success, double elapsedSec, double delaySec,

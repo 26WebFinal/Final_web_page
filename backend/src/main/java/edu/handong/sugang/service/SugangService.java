@@ -239,7 +239,7 @@ public class SugangService {
             } else {
                 message = String.format("%.3f초 늦게 눌렀습니다.", sec - 10);
             }
-            return new EnterDto(false, time, message, sec, level.getLabel(), level.getSeconds(), List.of());
+            return new EnterDto(false, time, message, sec, level.getLabel(), level.getSeconds(), List.of(), List.of());
         }
 
         closePractice(student, now);
@@ -252,7 +252,7 @@ public class SugangService {
 
         practiceRecordRepository.save(new PracticeRecord(student, level, ids, now + 3000, msInMinute));
         return new EnterDto(true, time, "입장 성공", sec, level.getLabel(), level.getSeconds(),
-                top.stream().map(LectureDto::from).toList());
+                top.stream().map(LectureDto::from).toList(), all.stream().map(LectureDto::from).toList());
     }
 
     @Transactional
