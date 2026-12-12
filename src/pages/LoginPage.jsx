@@ -15,7 +15,7 @@ function LoginPage() {
         axios
           .post(API_URL + "/api/user/google", { credential: res.credential })
           .then((r) => {
-            login(r.data.id);
+            login(r.data);
             window.location.href = "/";
           })
           .catch((e) => alert(e.response?.data?.message || "구글 로그인에 실패했습니다."));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import api from "./api";
+import api, { cachedUser, logout } from "./api";
 import Header from "./components/Header";
 import LoginPage from "./pages/LoginPage";
 import HomePage from "./pages/HomePage";
@@ -11,14 +11,22 @@ import ProfessorPage from "./pages/ProfessorPage";
 import LecturesPage from "./pages/LecturesPage";
 
 function App() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(cachedUser);
+  const [loading, setLoading] = useState(() => !cachedUser() && !!localStorage.getItem("userId"));
 
   useEffect(() => {
+    if (!localStorage.getItem("userId")) {
+      return;
+    }
     api
         .get("/api/user/me")
         .then((res) => setUser(res.data))
-        .catch(() => setUser(null))
+        .catch((err) => {
+          if (err.response?.status === 401) {
+            logout();
+            setUser(null);
+          }
+        })
         .finally(() => setLoading(false));
   }, []);
 

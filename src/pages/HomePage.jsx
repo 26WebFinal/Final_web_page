@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import api from "../api";
-import { useServerClock, formatTime } from "../serverClock";
+import { useServerClock, formatTime, serverNow } from "../serverClock";
+import { pendingEnter } from "./CountdownPage";
 import { LEVELS, getErrorMessage } from "../utils";
 
 const GRAY = { fill: "none", stroke: "#6b6b6b", strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" };
@@ -38,9 +39,10 @@ const ICONS = {
 
 function HomePage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const now = useServerClock();
     const [level, setLevel] = useState(localStorage.getItem("practiceLevel") || "NORMAL");
-    const [popup, setPopup] = useState(null);
+    const [popup, setPopup] = useState(location.state?.popup || null);
     const [sending, setSending] = useState(false);
 
     const time = formatTime(now);
@@ -56,12 +58,18 @@ function HomePage() {
         if (sending) {
             return;
         }
+        const request = api.post("/api/practice/enter", { level: level });
+        if (serverNow() % 60000 < 10000) {
+            pendingEnter.current = request;
+            navigate("/student/countdown");
+            return;
+        }
         setSending(true);
-        api
-            .post("/api/practice/enter", { level: level })
+        request
             .then((res) => {
                 if (res.data.ok) {
-                    navigate("/student/countdown", { state: res.data });
+                    pendingEnter.current = Promise.resolve(res);
+                    navigate("/student/countdown");
                 } else {
                     setPopup(res.data);
                 }

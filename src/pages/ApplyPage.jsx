@@ -11,6 +11,7 @@ function ApplyPage() {
     const [now, setNow] = useState(Date.now());
     const [lectures] = useState(() => shuffle(data?.lectures || []));
     const [picked, setPicked] = useState([]);
+    const [pending, setPending] = useState([]);
     const [toast, setToast] = useState("");
     const [result, setResult] = useState(null);
     const [confirm, setConfirm] = useState(null);
@@ -57,13 +58,15 @@ function ApplyPage() {
     const handleSave = () => {
         const lec = confirm;
         setConfirm(null);
-        if (result || picked.includes(lec.id)) {
+        if (result || picked.includes(lec.id) || pending.includes(lec.id)) {
             return;
         }
+        setPending((prev) => [...prev, lec.id]);
         api
             .post("/api/register", { lectureId: lec.id })
             .then(() => setPicked((prev) => [...prev, lec.id]))
-            .catch((err) => showToast(getErrorMessage(err)));
+            .catch((err) => showToast(getErrorMessage(err)))
+            .finally(() => setPending((prev) => prev.filter((id) => id !== lec.id)));
     };
 
     const rankOf = (id) => data.priorities.findIndex((p) => p.id === id) + 1;
@@ -101,6 +104,8 @@ function ApplyPage() {
                             </div>
                             {done ? (
                                 <span className="applied-mark">신청됨</span>
+                            ) : pending.includes(lec.id) ? (
+                                <span className="applied-mark">처리 중…</span>
                             ) : (
                                 <button className="btn btn-primary" onClick={() => !result && setConfirm(lec)}>
                                     신청
