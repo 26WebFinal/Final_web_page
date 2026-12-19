@@ -14,6 +14,9 @@ public class ResponseDto {
         }
     }
 
+    public record LoginDto(Long id, String name, String token) {
+    }
+
     public record LectureDto(Long id, String subjectName, int classNum, int credit, String profName, List<TimeDto> times) {
         public static LectureDto from(Lecture l) {
             List<TimeDto> times = l.getTimes().stream()
