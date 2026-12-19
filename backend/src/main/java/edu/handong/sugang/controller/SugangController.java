@@ -1,5 +1,6 @@
 package edu.handong.sugang.controller;
 
+import edu.handong.sugang.auth.JwtProvider;
 import edu.handong.sugang.dto.RequestDto.*;
 import edu.handong.sugang.dto.ResponseDto.*;
 import edu.handong.sugang.service.SugangService;
@@ -17,63 +18,69 @@ import java.util.Map;
 public class SugangController {
 
     private final SugangService service;
+    private final JwtProvider jwtProvider;
 
-    public SugangController(SugangService service) {
+    public SugangController(SugangService service, JwtProvider jwtProvider) {
         this.service = service;
+        this.jwtProvider = jwtProvider;
     }
 
     @GetMapping("/user/me")
-    public UserDto me(@RequestHeader("X-User-Id") Long id) {
+    public UserDto me(@RequestAttribute("userId") Long id) {
         return service.me(id);
     }
 
     @PostMapping("/user/google")
-    public UserDto google(@RequestBody Map<String, String> body) {
-        return service.googleLogin(body.get("credential"));
+    public LoginDto google(@RequestBody Map<String, String> body) {
+        return toLogin(service.googleLogin(body.get("credential")));
     }
 
     @PostMapping("/user/demo")
-    public UserDto demo() {
-        return service.demoLogin();
+    public LoginDto demo() {
+        return toLogin(service.demoLogin());
+    }
+
+    private LoginDto toLogin(UserDto user) {
+        return new LoginDto(user.id(), user.name(), jwtProvider.create(user.id()));
     }
 
     @GetMapping("/lectures")
-    public List<LectureDto> lectures(@RequestHeader("X-User-Id") Long studentId) {
+    public List<LectureDto> lectures(@RequestAttribute("userId") Long studentId) {
         return service.practiceLectures(studentId);
     }
 
     @GetMapping("/register")
-    public List<LectureDto> myTimetable(@RequestHeader("X-User-Id") Long studentId) {
+    public List<LectureDto> myTimetable(@RequestAttribute("userId") Long studentId) {
         return service.myTimetable(studentId);
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Void> register(@RequestHeader("X-User-Id") Long studentId,
+    public ResponseEntity<Void> register(@RequestAttribute("userId") Long studentId,
                                                 @Valid @RequestBody RegisterReq req) {
         service.register(studentId, req.lectureId());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @DeleteMapping("/register/{lectureId}")
-    public ResponseEntity<Void> withdraw(@RequestHeader("X-User-Id") Long studentId,
+    public ResponseEntity<Void> withdraw(@RequestAttribute("userId") Long studentId,
                                          @PathVariable Long lectureId) {
         service.withdraw(studentId, lectureId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/prof/lectures")
-    public ResponseEntity<LectureDto> create(@RequestHeader("X-User-Id") Long studentId,
+    public ResponseEntity<LectureDto> create(@RequestAttribute("userId") Long studentId,
                                              @Valid @RequestBody LectureReq req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(studentId, req));
     }
 
     @GetMapping("/prof/lectures")
-    public List<LectureDto> myLectures(@RequestHeader("X-User-Id") Long studentId) {
+    public List<LectureDto> myLectures(@RequestAttribute("userId") Long studentId) {
         return service.myLectures(studentId);
     }
 
     @DeleteMapping("/prof/lectures/{id}")
-    public ResponseEntity<Void> delete(@RequestHeader("X-User-Id") Long studentId,
+    public ResponseEntity<Void> delete(@RequestAttribute("userId") Long studentId,
                                        @PathVariable Long id) {
         service.delete(studentId, id);
         return ResponseEntity.noContent().build();
@@ -85,19 +92,19 @@ public class SugangController {
     }
 
     @PostMapping("/practice/enter")
-    public EnterDto enter(@RequestHeader("X-User-Id") Long studentId,
+    public EnterDto enter(@RequestAttribute("userId") Long studentId,
                           @Valid @RequestBody EnterReq req) {
         return service.enter(studentId, req.level(), req.priorityIds());
     }
 
     @PostMapping("/practice/finish")
-    public ResponseEntity<Void> finish(@RequestHeader("X-User-Id") Long studentId) {
+    public ResponseEntity<Void> finish(@RequestAttribute("userId") Long studentId) {
         service.finishPractice(studentId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/practice/records")
-    public RecordsDto records(@RequestHeader("X-User-Id") Long studentId) {
+    public RecordsDto records(@RequestAttribute("userId") Long studentId) {
         return service.records(studentId);
     }
 }

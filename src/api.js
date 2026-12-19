@@ -4,13 +4,16 @@ export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 const USER_ID_KEY = "userId";
 const USER_KEY = "user";
+const TOKEN_KEY = "token";
 
 export function login(user) {
+  localStorage.setItem(TOKEN_KEY, user.token);
   localStorage.setItem(USER_ID_KEY, user.id);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export function logout() {
+  localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_ID_KEY);
   localStorage.removeItem(USER_KEY);
 }
@@ -28,11 +31,11 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const id = localStorage.getItem(USER_ID_KEY);
-  if (!id) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) {
     return Promise.reject({ response: { status: 401, data: { message: "로그인이 필요합니다." } } });
   }
-  config.headers["X-User-Id"] = id;
+  config.headers.Authorization = "Bearer " + token;
   return config;
 });
 
